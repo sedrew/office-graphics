@@ -1,0 +1,50 @@
+{
+  "name": "office-graphics",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "docs"
+  ],
+  "scripts": {
+    "build": "tsc -p packages/core && tsc -p packages/charts && tsc -p packages/shapes && tsc -p packages/parity-analyze",
+    "typecheck": "tsc --noEmit -p packages/core && tsc --noEmit -p packages/charts && tsc --noEmit -p packages/shapes && tsc --noEmit -p packages/parity-analyze",
+    "test": "bun run test:core && bun run test:charts && bun run test:shapes",
+    "test:core": "vitest run --config packages/core/vitest.config.ts",
+    "test:charts": "vitest run --config packages/charts/vitest.config.ts",
+    "test:shapes": "vitest run --config packages/shapes/vitest.config.ts",
+    "test:cases": "vitest run --config packages/charts/vitest.config.ts tests/cases.test.ts",
+    "test:cases:update": "UPDATE_SNAPSHOTS=1 vitest run --config packages/charts/vitest.config.ts tests/cases.test.ts",
+    "test:shapes:cases": "vitest run --config packages/shapes/vitest.config.ts tests/cases.test.ts",
+    "test:shapes:cases:update": "UPDATE_SNAPSHOTS=1 vitest run --config packages/shapes/vitest.config.ts tests/cases.test.ts",
+    "gen:reference": "python3 packages/charts/tests/gen-reference.py",
+    "import:reference": "tsx packages/charts/tests/import-reference.ts",
+    "gen:grid:pptxgenjs": "tsx packages/charts/tests/gen-pptxgenjs-grid.ts",
+    "gen:bar:pptxgenjs": "tsx packages/charts/tests/gen-pptxgenjs-bar.ts",
+    "gen:shapes:reference": "python3 packages/shapes/tests/preset.py",
+    "import:shapes:reference": "tsx packages/shapes/tests/import-reference.ts",
+    "vectorize:shapes": "tsx packages/shapes/tests/vectorize-reference.ts",
+    "analyze:parity": "tsx packages/parity-analyze/src/cli.ts",
+    "mcp:parity": "tsx packages/parity-analyze/src/server.ts",
+    "test:parity": "vitest run --config packages/parity-analyze/vitest.config.ts",
+    "fit:adj": "tsx packages/shapes/tests/fit-adj.ts",
+    "fuzz:shapes:gen": "python3 packages/shapes/tests/fuzz.py",
+    "fuzz:shapes:render": "tsx packages/shapes/tests/fuzz-adj-render.ts",
+    "fuzz:shapes:import": "tsx packages/shapes/tests/fuzz-adj-import.ts",
+    "fuzz:shapes:report": "tsx packages/shapes/tests/fuzz-adj-report.ts",
+    "gen:shapes:catalog": "python3 packages/shapes/tests/preset.py",
+    "gen:shapes:parity-sheet": "bun packages/shapes/tests/gen-parity-sheet.ts",
+    "gen:shapes:md": "python3 packages/shapes/tests/shapes-md.py",
+    "gen:shapes:css": "bun packages/shapes/examples/gen-css-all.ts",
+    "docs:dev": "bun --filter docs dev",
+    "docs:build": "bun --filter docs build",
+    "docs:preview": "bun --filter docs preview"
+  },
+  "devDependencies": {
+    "@types/node": "^25.9.1",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0",
+    "vitest": "^4.1.9"
+  }
+}

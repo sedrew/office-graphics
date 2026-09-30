@@ -1,0 +1,57 @@
+/**
+ * shapes — MS Office auto-shape geometry rendered to SVG / path data.
+ *
+ * Where `charts` turns a `ChartSpec` into a self-contained SVG chart, `shapes`
+ * does the same for preset shape geometry: a `ShapeSpec` (preset name +
+ * PowerPoint-style adjust fractions + fill / stroke / effects) → resolved
+ * geometry from `core/shape` → the shared `PathCmd[]` contract → SVG.
+ *
+ *   import { roundedRect, renderShapeSVG } from 'shapes'
+ *   const { svg } = renderShapeSVG(roundedRect({ w: 200, h: 120, cornerStyle: 'squircle' }))
+ *
+ * Bring your own surface with `toPath` / `resolveGeometry` — they never touch
+ * SVG, so a pptx-assembly or canvas consumer can use them for layout only.
+ */
+export type {
+  ShapeSpec,
+  PresetName,
+  CornerStyle,
+  Fill,
+  SolidFill,
+  LinearGradientFill,
+  Stroke,
+  Effect,
+} from './spec.js'
+
+export {
+  resolveGeometry,
+  toPath,
+  textRectOf,
+  type ShapeGeometry,
+} from './geometry.js'
+
+export { renderShapeSVG, DEFAULT_FILL, type RenderOpts, type RenderResult } from './render.js'
+export { buildFilter, type FilterResult } from './effect-svg.js'
+
+export {
+  rect,
+  roundedRect,
+  squircle,
+  ellipse,
+  triangle,
+  chevron,
+  arrow,
+  donut,
+  pie,
+  star,
+  polygon,
+} from './api.js'
+
+// Re-export the low-level preset table so callers can reach presets the
+// friendly builders don't cover yet, plus the shared `PathCmd[] → d`
+// serialiser (`toD`).
+export { resolvePreset, PRESET_NAMES } from 'core/shape/index.js'
+export { toD } from 'core/path/to-d.js'
+// Shape IR → render targets (independent — importing one doesn't pull the other)
+export { shapeToD, shapeToSvgPath } from './render/svg.js'
+export { shapeToCss, pathToCss, type CssShape } from './render/css.js'

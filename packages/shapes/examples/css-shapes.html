@@ -1,0 +1,346 @@
+<!doctype html><meta charset="utf-8">
+<title>Shape IR → CSS</title>
+<style>
+  :root { color-scheme: light dark }
+  body { font: 14px/1.5 system-ui, sans-serif; margin: 24px; background: #fbfbfd; color: #1a1a1a }
+  @media (prefers-color-scheme: dark) { body { background: #16171a; color: #e8e8ea } }
+  h1 { font-size: 18px } p.lead { color: #666; max-width: 60ch }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 28px; margin-top: 24px }
+  figure { margin: 0 }
+  .shape { background: #4472C4; margin-bottom: 10px }
+  figcaption b { font-size: 15px } .kind { color: #888; font-size: 12px; margin-left: 6px }
+  .note { display: block; color: #b26a00; font-size: 12px; margin: 4px 0 }
+  pre { background: rgba(127,127,127,.12); padding: 6px 8px; border-radius: 6px; font-size: 12px; overflow-x: auto; white-space: pre-wrap; margin: 6px 0 0 }
+  pre.ir { font-size: 11px; color: #777 }
+</style>
+<h1>Shape IR → CSS</h1>
+<p class="lead">Each box is a plain <code>&lt;div&gt;</code> shaped by the string
+<code>shapeToCss(shape(name, {w, h}))</code> returns — <code>border-radius</code> where it can,
+exact <code>clip-path: polygon()</code> for straight edges, <code>path()</code> only for real curves.
+Regenerate with <code>bun packages/core/examples/gen-css-shapes.ts</code>.</p>
+<div class="grid">
+
+    <figure>
+      <div class="shape" style="width:200px;height:130px;/* no shaping needed */"></div>
+      <figcaption>
+        <b>rect</b> <span class="kind">rect</span>
+        
+        <pre>/* no shaping needed */</pre>
+        <pre class="ir">{
+ "kind": "rect",
+ "w": 200,
+ "h": 130
+}</pre>
+      </figcaption>
+    </figure>
+
+    <figure>
+      <div class="shape" style="width:200px;height:130px;border-radius: 23.4px 23.4px 23.4px 23.4px"></div>
+      <figcaption>
+        <b>roundRect</b> <span class="kind">rect</span>
+        
+        <pre>border-radius: 23.4px 23.4px 23.4px 23.4px;</pre>
+        <pre class="ir">{
+ "kind": "rect",
+ "w": 200,
+ "h": 130,
+ "corners": [
+  {
+   "profile": "arc",
+   "radius": 23.4
+  },
+  {
+   "profile": "arc",
+   "radius": 23.4
+  },
+  {
+   "profile": "arc",
+   "radius": 23.4
+  },
+  {
+   "profile": "arc",
+   "radius": 23.4
+  }
+ ]
+}</pre>
+      </figcaption>
+    </figure>
+
+    <figure>
+      <div class="shape" style="width:200px;height:130px;clip-path: path('M21.667 0 L178.333 0 L200 21.667 L200 130 L200 130 L0 130 L0 130 L0 21.667 A21.667 21.667 0 0 1 21.667 0 Z')"></div>
+      <figcaption>
+        <b>snipRoundRect</b> <span class="kind">rect</span>
+        <span class="note">path() fallback — box must be 200×130px</span>
+        <pre>clip-path: path('M21.667 0 L178.333 0 L200 21.667 L200 130 L200 130 L0 130 L0 130 L0 21.667 A21.667 21.667 0 0 1 21.667 0 Z');</pre>
+        <pre class="ir">{
+ "kind": "rect",
+ "w": 200,
+ "h": 130,
+ "corners": [
+  {
+   "profile": "arc",
+   "radius": 21.67
+  },
+  {
+   "profile": "snip",
+   "radius": 21.67
+  },
+  {
+   "profile": "arc",
+   "radius": 0
+  },
+  {
+   "profile": "arc",
+   "radius": 0
+  }
+ ]
+}</pre>
+      </figcaption>
+    </figure>
+
+    <figure>
+      <div class="shape" style="width:200px;height:130px;border-radius: 50%"></div>
+      <figcaption>
+        <b>ellipse</b> <span class="kind">ellipse</span>
+        
+        <pre>border-radius: 50%;</pre>
+        <pre class="ir">{
+ "kind": "ellipse",
+ "w": 200,
+ "h": 130
+}</pre>
+      </figcaption>
+    </figure>
+
+    <figure>
+      <div class="shape" style="width:200px;height:130px;clip-path: polygon(50% 0%, 100% 100%, 0% 100%)"></div>
+      <figcaption>
+        <b>triangle</b> <span class="kind">polygon</span>
+        <span class="note">exact — polygon(), works everywhere</span>
+        <pre>clip-path: polygon(50% 0%, 100% 100%, 0% 100%);</pre>
+        <pre class="ir">{
+ "kind": "polygon",
+ "w": 200,
+ "h": 130,
+ "points": [
+  {
+   "x": 100,
+   "y": 0
+  },
+  {
+   "x": 200,
+   "y": 130
+  },
+  {
+   "x": 0,
+   "y": 130
+  }
+ ]
+}</pre>
+      </figcaption>
+    </figure>
+
+    <figure>
+      <div class="shape" style="width:200px;height:130px;clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)"></div>
+      <figcaption>
+        <b>diamond</b> <span class="kind">polygon</span>
+        <span class="note">exact — polygon(), works everywhere</span>
+        <pre>clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%);</pre>
+        <pre class="ir">{
+ "kind": "polygon",
+ "w": 200,
+ "h": 130,
+ "points": [
+  {
+   "x": 100,
+   "y": 0
+  },
+  {
+   "x": 200,
+   "y": 65
+  },
+  {
+   "x": 100,
+   "y": 130
+  },
+  {
+   "x": 0,
+   "y": 65
+  }
+ ]
+}</pre>
+      </figcaption>
+    </figure>
+
+    <figure>
+      <div class="shape" style="width:200px;height:130px;clip-path: polygon(50% 0%, 100% 38.197%, 80.902% 100%, 19.098% 100%, 0% 38.197%)"></div>
+      <figcaption>
+        <b>pentagon</b> <span class="kind">polygon</span>
+        <span class="note">exact — polygon(), works everywhere</span>
+        <pre>clip-path: polygon(50% 0%, 100% 38.197%, 80.902% 100%, 19.098% 100%, 0% 38.197%);</pre>
+        <pre class="ir">{
+ "kind": "polygon",
+ "w": 200,
+ "h": 130,
+ "points": [
+  {
+   "x": 100,
+   "y": 0
+  },
+  {
+   "x": 200,
+   "y": 49.66
+  },
+  {
+   "x": 161.8,
+   "y": 130
+  },
+  {
+   "x": 38.2,
+   "y": 130
+  },
+  {
+   "x": 0,
+   "y": 49.66
+  }
+ ]
+}</pre>
+      </figcaption>
+    </figure>
+
+    <figure>
+      <div class="shape" style="width:200px;height:130px;clip-path: polygon(22% 0%, 78% 0%, 100% 50%, 78% 100%, 22% 100%, 0% 50%)"></div>
+      <figcaption>
+        <b>hexagon</b> <span class="kind">polygon</span>
+        <span class="note">exact — polygon(), works everywhere</span>
+        <pre>clip-path: polygon(22% 0%, 78% 0%, 100% 50%, 78% 100%, 22% 100%, 0% 50%);</pre>
+        <pre class="ir">{
+ "kind": "polygon",
+ "w": 200,
+ "h": 130,
+ "points": [
+  {
+   "x": 44,
+   "y": 0
+  },
+  {
+   "x": 156,
+   "y": 0
+  },
+  {
+   "x": 200,
+   "y": 65
+  },
+  {
+   "x": 156,
+   "y": 130
+  },
+  {
+   "x": 44,
+   "y": 130
+  },
+  {
+   "x": 0,
+   "y": 65
+  }
+ ]
+}</pre>
+      </figcaption>
+    </figure>
+
+    <figure>
+      <div class="shape" style="width:200px;height:130px;clip-path: polygon(50% 0%, 61.804% 38.195%, 100% 38.197%, 69.1% 61.804%, 80.902% 100%, 50% 76.395%, 19.098% 100%, 30.9% 61.804%, 0% 38.197%, 38.196% 38.195%)"></div>
+      <figcaption>
+        <b>star5</b> <span class="kind">polygon</span>
+        <span class="note">exact — polygon(), works everywhere</span>
+        <pre>clip-path: polygon(50% 0%, 61.804% 38.195%, 100% 38.197%, 69.1% 61.804%, 80.902% 100%, 50% 76.395%, 19.098% 100%, 30.9% 61.804%, 0% 38.197%, 38.196% 38.195%);</pre>
+        <pre class="ir">{
+ "kind": "polygon",
+ "w": 200,
+ "h": 130,
+ "points": [
+  {
+   "x": 100,
+   "y": 0
+  },
+  {
+   "x": 123.61,
+   "y": 49.65
+  },
+  {
+   "x": 200,
+   "y": 49.66
+  },
+  {
+   "x": 138.2,
+   "y": 80.35
+  },
+  {
+   "x": 161.8,
+   "y": 130
+  },
+  {
+   "x": 100,
+   "y": 99.31
+  },
+  {
+   "x": 38.2,
+   "y": 130
+  },
+  {
+   "x": 61.8,
+   "y": 80.35
+  },
+  {
+   "x": 0,
+   "y": 49.66
+  },
+  {
+   "x": 76.39,
+   "y": 49.65
+  }
+ ]
+}</pre>
+      </figcaption>
+    </figure>
+
+    <figure>
+      <div class="shape" style="width:200px;height:130px;clip-path: path('M100 65 L100 0 A65 65 0 1 1 35 65 Z')"></div>
+      <figcaption>
+        <b>pie</b> <span class="kind">arc</span>
+        <span class="note">path() fallback — box must be 200×130px</span>
+        <pre>clip-path: path('M100 65 L100 0 A65 65 0 1 1 35 65 Z');</pre>
+        <pre class="ir">{
+ "kind": "arc",
+ "w": 200,
+ "h": 130,
+ "cx": 100,
+ "cy": 65,
+ "rOuter": 65,
+ "rInner": 0,
+ "startAngle": 0,
+ "endAngle": 4.71
+}</pre>
+      </figcaption>
+    </figure>
+
+    <figure>
+      <div class="shape" style="width:200px;height:130px;clip-path: path('M100 0 A65 65 0 1 1 100 130 A65 65 0 1 1 100 0 M100 36.4 A28.6 28.6 0 1 0 100 93.6 A28.6 28.6 0 1 0 100 36.4 Z')"></div>
+      <figcaption>
+        <b>donut</b> <span class="kind">arc</span>
+        <span class="note">path() fallback — box must be 200×130px</span>
+        <pre>clip-path: path('M100 0 A65 65 0 1 1 100 130 A65 65 0 1 1 100 0 M100 36.4 A28.6 28.6 0 1 0 100 93.6 A28.6 28.6 0 1 0 100 36.4 Z');</pre>
+        <pre class="ir">{
+ "kind": "arc",
+ "w": 200,
+ "h": 130,
+ "cx": 100,
+ "cy": 65,
+ "rOuter": 65,
+ "rInner": 28.6,
+ "startAngle": 0,
+ "endAngle": 6.28
+}</pre>
+      </figcaption>
+    </figure>
+</div>

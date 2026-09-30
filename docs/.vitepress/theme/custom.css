@@ -1,0 +1,46 @@
+/* ── Light pastel-pink theme ───────────────────────────────────────────── */
+:root {
+  --vp-c-bg: #fff7fb;
+  --vp-c-bg-alt: #fdeff6;
+  --vp-c-bg-soft: #fce6f1;
+  --vp-c-bg-elv: #ffffff;
+
+  --vp-c-brand-1: #c85f96;
+  --vp-c-brand-2: #d97cb0;
+  --vp-c-brand-3: #f0a9cd;
+  --vp-c-brand-soft: #fbe0ee;
+
+  --vp-c-divider: #f4d3e4;
+  --vp-c-gutter: #f4d3e4;
+
+  --vp-c-text-1: #4a3540;
+  --vp-c-text-2: #7d6270;
+  --vp-c-text-3: #a98ca0;
+
+  /* playground tokens */
+  --pg-radius: 20px;
+  --pg-radius-sm: 12px;
+  --pg-panel-bg: #ffffff;
+  --pg-panel-border: #f0cbe0;
+  --pg-accent: #d76aa6;
+  --pg-accent-weak: #fce6f1;
+  --pg-track: #f6dcea;
+}
+
+.dark {
+  color-scheme: light;
+}
+
+html {
+  background: #fff7fb;
+}
+
+/* kill the default VitePress content-column cap on the playground page so the
+   1fr + 300px layout has room to breathe */
+.playground-page .VPDoc .container {
+  max-width: 1120px;
+}
+.playground-page .VPDoc .content,
+.playground-page .VPDoc .content-container {
+  max-width: 100%;
+}

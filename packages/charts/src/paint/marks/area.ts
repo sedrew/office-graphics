@@ -1,0 +1,46 @@
+/**
+ * paint/marks/area.ts — area marks.
+ *
+ * `upper` is this series' (possibly cumulative) line; `lower` is either a
+ * baseline y (standard) or the previous series' cumulative points (stacked).
+ * Standard areas are semi-transparent so overlapping series stay legible;
+ * stacked areas are opaque bands.
+ */
+import type { Box, Pt } from 'core/geometry/types.js'
+import { areaPath, linePath, smoothPath } from 'core/geometry/spline.js'
+import type { Surface } from '../../surface/types.js'
+
+export interface AreaMarkInput {
+  plot: Box
+  /** One point per category; nulls already resolved by the caller. */
+  upper: Pt[]
+  /** Baseline y (standard) or previous series' cumulative points (stacked). */
+  lower: number | Pt[]
+  color: string
+  smooth: boolean
+  /** Fill alpha; standard ≈ 0.75, stacked = 1. */
+  alpha: number
+  lineWidth: number
+}
+
+export function drawArea(surface: Surface, inp: AreaMarkInput): void {
+  if (inp.upper.length < 2) return
+  const lower: Pt[] =
+    typeof inp.lower === 'number'
+      ? [
+          { x: inp.upper[0].x, y: inp.lower },
+          { x: inp.upper[inp.upper.length - 1].x, y: inp.lower },
+        ]
+      : inp.lower
+
+  surface.clipRect(inp.plot, () => {
+    surface.path(areaPath(inp.upper, lower, inp.smooth), {
+      fill: { kind: 'solid', color: inp.color, alpha: inp.alpha },
+    })
+    if (inp.lineWidth > 0) {
+      surface.path(inp.smooth ? smoothPath(inp.upper) : linePath(inp.upper), {
+        stroke: { paint: { kind: 'solid', color: inp.color }, width: inp.lineWidth, join: 'round' },
+      })
+    }
+  })
+}
