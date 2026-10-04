@@ -34,7 +34,7 @@ export function drawRadar(
 
     const stroke = { paint: { kind: 'solid' as const, color: s.color }, width: 2, join: 'round' as const }
     if (style === 'filled') {
-      surface.polygon(pts, { fill: { kind: 'solid', color: s.color, alpha: 0.4 }, stroke })
+      surface.polygon(pts, { fill: { kind: 'solid', color: s.color }, stroke })
     } else {
       surface.path(linePath([...pts, pts[0]]), { stroke })
     }

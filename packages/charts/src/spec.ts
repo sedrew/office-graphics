@@ -291,12 +291,18 @@ export interface ChartSpec {
 
 export const DEFAULTS = {
   gapWidth: 150,
-  overlapClustered: -27,
+  // `c:overlap` absent = 0 (the schema default). PowerPoint's own new charts
+  // carry an explicit -27; that is a file value, not a default.
+  overlapClustered: 0,
   overlapStacked: 100,
   holeSize: 50,
-  titleFontSize: 14,
+  // A title (chart or axis) with no explicit size renders at 18 pt and does NOT
+  // follow the chart-wide font size (measured on PowerPoint 16.93).
+  titleFontSize: 18,
+  axisTitleFontSize: 18,
   legendFontSize: 10,
   labelFontSize: 9,
   axisFontSize: 10,
-  targetValueTicks: 6,
+  /** Most major intervals an automatic value axis may have (PowerPoint: 10). */
+  targetValueTicks: 10,
 } as const

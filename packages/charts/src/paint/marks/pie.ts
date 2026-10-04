@@ -31,7 +31,7 @@ export function drawPie(model: ChartModel, surface: Surface, plot: Box, measure:
     !!labels && !!(labels.showVal || labels.showPercent || labels.showCatName || labels.showSerName)
   const labelFont: Omit<TextRunLike, 'text'> = {
     fontFamily: model.theme.fontFamily,
-    fontSize: labels?.txPr?.fontSize ?? DEFAULTS.labelFontSize,
+    fontSize: labels?.txPr?.fontSize ?? (model.theme.fontSize ?? DEFAULTS.labelFontSize),
     color: labels?.txPr?.color ?? model.theme.fontColor,
   }
   const fmt = makeFormatter(labels?.numFmt)
@@ -57,7 +57,9 @@ export function drawPie(model: ChartModel, surface: Surface, plot: Box, measure:
   )
 
   const half = Math.min(plot.w, plot.h) / 2
-  const margin = showLabels ? maxLabelW + LABEL_GAP + 6 : maxExplode > 0 ? 6 : 4
+  // the pie fills its (square) plot area exactly — `paintChart` already shrank
+  // that square when data labels need room around it
+  const margin = 0
   const cx = plot.x + plot.w / 2
   const cy = plot.y + plot.h / 2
   const outerR = (half - margin) / (1 + maxExplode)
@@ -86,19 +88,25 @@ export function drawPie(model: ChartModel, surface: Surface, plot: Box, measure:
     // labels only on the outermost ring
     if (showLabels && ri === rings.length - 1) {
       const pos = labels?.position
-      if (pos === 'ctr' || pos === 'inEnd') {
-        // valid `c:dLblPos` values for pie/doughnut: ctr, inEnd, outEnd,
-        // bestFit — `inBase` doesn't apply here (bar/column only)
-        const radius = pos === 'ctr' ? (ringInner + ringOuter) / 2 : ringOuter - LABEL_GAP
-        drawInsideLabels(surface, slices, measuredLabels, { cx, cy, radius })
+      // valid `c:dLblPos` values for pie/doughnut: ctr, inEnd, outEnd, bestFit
+      // (`inBase` is bar/column only). No position = best fit, which PowerPoint
+      // resolves to INSIDE the slice, against the rim — or, on a doughnut, to
+      // the middle of the ring.
+      const ring1 = holeR > 0
+      if (pos === 'ctr' || (ring1 && pos !== 'outEnd')) {
+        drawInsideLabels(surface, slices, measuredLabels, { cx, cy, radius: (ringInner + ringOuter) / 2 })
+      } else if (pos !== 'outEnd') {
+        drawInsideLabels(surface, slices, measuredLabels, { cx, cy, rim: ringOuter, fontSize: labelFont.fontSize ?? DEFAULTS.labelFontSize })
       } else {
         drawOuterLabels(surface, slices, measuredLabels, {
           cx,
           cy,
           ringOuter,
           explode: pie.explodeByRing[ri] ?? [],
-          top: plot.y + 1,
-          bottom: plot.y + plot.h - 1,
+          // outside labels may use the ring `paintChart` left around the
+          // shrunk plot square (side / 1.15 → 7.5 % on every side)
+          top: plot.y - plot.h * 0.075 + 1,
+          bottom: plot.y + plot.h * 1.075 - 1,
           leader: { paint: { kind: 'solid', color: model.theme.axisColor }, width: 1 },
         })
       }
@@ -140,13 +148,20 @@ function drawInsideLabels(
   surface: Surface,
   slices: PieSlice[],
   measured: (MeasuredText | null)[],
-  o: { cx: number; cy: number; radius: number },
+  /** `radius`: label centres on that circle. `rim`: label boxes tucked just inside it. */
+  o: { cx: number; cy: number; radius?: number; rim?: number; fontSize?: number },
 ): void {
   for (const sl of slices) {
     const m = measured[sl.index]
     if (!m) continue
-    const x = o.cx + o.radius * Math.sin(sl.midAngle)
-    const y = o.cy - o.radius * Math.cos(sl.midAngle)
+    const dx = Math.sin(sl.midAngle)
+    const dy = -Math.cos(sl.midAngle)
+    // against the rim: the box's far side stops 4 pt short of the circle
+    // (measured on PowerPoint 16.93 — a 12 pt "50%" ends 3.8 pt inside)
+    const radius =
+      o.radius ?? o.rim! - 4 - (Math.abs(dx) * m.w) / 2 - (Math.abs(dy) * (o.fontSize ?? m.h)) / 2
+    const x = o.cx + radius * dx
+    const y = o.cy + radius * dy
     surface.text(m.layout, { x: x - m.w / 2, y: y - m.h / 2 })
   }
 }

@@ -38,11 +38,29 @@ export function baseEnv(w: number, h: number): GuideEnv {
     hc: w / 2,
     vc: h / 2,
     wd2: w / 2,
+    wd3: w / 3,
+    wd4: w / 4,
+    wd5: w / 5,
+    wd6: w / 6,
+    wd8: w / 8,
+    wd10: w / 10,
+    wd12: w / 12,
+    wd32: w / 32,
     hd2: h / 2,
+    hd3: h / 3,
+    hd4: h / 4,
+    hd5: h / 5,
+    hd6: h / 6,
+    hd8: h / 8,
+    hd10: h / 10,
+    hd12: h / 12,
+    hd32: h / 32,
     ssd2: ss / 2,
     ssd4: ss / 4,
     ssd6: ss / 6,
     ssd8: ss / 8,
+    ssd16: ss / 16,
+    ssd32: ss / 32,
     // common angle guides
     cd4: 5400000,
     cd2: 10800000,
@@ -50,7 +68,7 @@ export function baseEnv(w: number, h: number): GuideEnv {
     cd8: 2700000,
     '3cd8': 8100000,
     '5cd8': 13500000,
-    '7cd8': 18900000,
+        '7cd8': 18900000,
   }
 }
 
@@ -111,10 +129,11 @@ export function evalFormula(fmla: string, env: GuideEnv): number {
       // 60000ths of a degree, DrawingML arg order at2(x, y)
       return (Math.atan2(b(), a()) * 180) / Math.PI * DEG60K
     case 'cat2':
-      // c * cos(atan2(b, a))
-      return c() * Math.cos(Math.atan2(b(), a()))
+      // a * cos(atan2(c, b))
+      return a() * Math.cos(Math.atan2(c(), b()))
     case 'sat2':
-      return c() * Math.sin(Math.atan2(b(), a()))
+      // a * sin(atan2(c, b))
+      return a() * Math.sin(Math.atan2(c(), b()))
     default:
       return 0
   }

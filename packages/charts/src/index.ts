@@ -78,7 +78,7 @@ export function renderChartSVG(
   spec: ChartSpec,
   opts: RenderOpts,
 ): { svg: string; width: number; height: number; layout?: import('./debug.js').LayoutDump } {
-  const model = resolveChart(spec, opts.theme)
+  const model = resolveChart(spec, opts.theme, { width: opts.width, height: opts.height })
   const surface = new SvgSurface(opts.width, opts.height, opts.debug === true)
   const dump: import('./debug.js').LayoutDump | undefined = opts.debug
     ? { chart: { w: opts.width, h: opts.height } }

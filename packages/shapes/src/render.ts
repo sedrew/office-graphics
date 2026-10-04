@@ -142,6 +142,8 @@ export function renderShapeSVG(spec: ShapeSpec, opts: RenderOpts = {}): RenderRe
               `<path d="${toD(s.path)}" fill="${shade(shadeBase(spec.fill), s.k)}"${s.stroke === false ? '' : stroke}/>`,
           )
           .join('')
+  // stroke-only detail lines (DrawingML `fill="none"` paths)
+  const detailPath = geom.details?.length && stroke ? `<path d="${toD(geom.details)}" fill="none"${stroke}/>` : ''
 
   const w = opts.width ?? view.w
   const h = opts.height ?? view.h
@@ -150,7 +152,7 @@ export function renderShapeSVG(spec: ShapeSpec, opts: RenderOpts = {}): RenderRe
     `viewBox="${numAttr(view.x)} ${numAttr(view.y)} ${numAttr(view.w)} ${numAttr(view.h)}" ` +
     `width="${numAttr(w)}" height="${numAttr(h)}">` +
     (defs.length ? `<defs>${defs.join('')}</defs>` : '') +
-    `<g${rot}${filterAttr}><path d="${d}" ${fill}${fillRule}${stroke}/>${shadePaths}</g>` +
+    `<g${rot}${filterAttr}><path d="${d}" ${geom.paint?.fill === false ? 'fill="none"' : fill}${fillRule}${geom.paint?.stroke === false ? '' : stroke}/>${shadePaths}${detailPath}</g>` +
     `</svg>`
 
   return { svg, width: w, height: h }

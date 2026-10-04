@@ -57,3 +57,15 @@ export {
   type Guide,
   type GuideEnv,
 } from './guides.js'
+export {
+  evalPresetDef,
+  presetDefDefaults,
+  type PresetDef,
+  type DefPath,
+  type DefPathCmd,
+  type DefPathFill,
+  type DefHandle,
+  type EvaluatedPreset,
+  type EvaluatedPath,
+  type EvaluatedHandle,
+} from './preset-def.js'

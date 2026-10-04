@@ -24,6 +24,7 @@ import {
   drawCategoryAxisV,
   type ValueAxisLayout,
   type CategoryAxisLayout,
+  titleBand,
 } from './parts/axis.js'
 import { drawBars } from './marks/bar.js'
 import { drawBarLabels, type LabelPos } from './parts/data-labels.js'
@@ -50,7 +51,13 @@ export interface PaintCtx {
   dump?: LayoutDump
 }
 
-const TITLE_GAP = 6
+// Frame metrics measured on PowerPoint 16.93 (`tests/layout`), on top of the
+// chartSpace padding (default 5): the title and the legend sit EDGE in from the
+// chart edge, the plot (with its axis gutters) MARGIN in, and GAP separates
+// title → plot and plot → legend.
+const EDGE = 1
+const MARGIN = 6
+const GAP = 11
 
 export function paintChart(model: ChartModel, surface: Surface, ctx: PaintCtx): void {
   // ── outer frame (the chart's own bounding box on the slide) ──
@@ -77,19 +84,33 @@ export function paintChart(model: ChartModel, surface: Surface, ctx: PaintCtx): 
   let titleHeight = 0
   let titleMeasured: MeasuredText | null = null
   let titleAt: Pt | null = null
+  let titleTight: Box | null = null
+  let titleBottom = drawBox.y
   if (model.title) {
     titleMeasured = ctx.measure(model.title.runs, {
       maxWidth: contentW,
       align: model.title.align,
       wrap: true,
     })
+    // a band of 1.3·fontSize + 3 (each extra line adds 1.3·fontSize)
+    const fs = model.title.runs[0]?.fontSize ?? DEFAULTS.titleFontSize
+    const band = titleBand(fs) + (titleMeasured.lines - 1) * 1.3 * fs
     if (model.title.layout) {
       const tx = drawBox.x + model.title.layout.x * drawBox.w
       const ty = drawBox.y + model.title.layout.y * drawBox.h
-      titleAt = { x: tx, y: ty }
-      titleHeight = ty - drawBox.y + titleMeasured.h + TITLE_GAP
+      // a manually placed title still occupies its band; the plot starts GAP below it
+      titleBottom = ty + band
+      titleAt = { x: tx, y: ty + (band - titleMeasured.h) / 2 }
+      titleHeight = titleBottom + GAP - (contentY + MARGIN)
     } else {
-      titleHeight = titleMeasured.h + TITLE_GAP
+      const top = contentY + EDGE
+      const tw = titleMeasured.w
+      const tx =
+        model.title.align === 'l' ? contentX + EDGE : model.title.align === 'r' ? contentX + contentW - EDGE - tw : contentX + (contentW - tw) / 2
+      titleTight = { x: tx, y: top, w: tw, h: band }
+      titleBottom = top + band
+      // `partition` starts the plot MARGIN in; make the title strip end GAP above it
+      titleHeight = EDGE + band + GAP - MARGIN
     }
   }
 
@@ -129,22 +150,77 @@ export function paintChart(model: ChartModel, surface: Surface, ctx: PaintCtx): 
   const sy = model.axes.xy ? layoutValueAxis(model.axes.xy.y, ctx.measure, model.theme) : null
   const sx = model.axes.xy ? layoutValueAxisH(model.axes.xy.x, ctx.measure, model.theme) : null
 
+  // A label centred ON the plot's right edge overhangs it by half its width:
+  // the last value label of a horizontal value axis, or the last category of a
+  // point-anchored (`midCat`) category axis. PowerPoint reserves that half.
+  const lastHalf = (l?: { labels: MeasuredText[] } | null) => (l?.labels.length ? l.labels[l.labels.length - 1].w / 2 : 0)
+  const overhang = horizontalBars
+    ? lastHalf(vah)
+    : sx
+      ? lastHalf(sx)
+      : ca && model.axes.category?.crossBetween !== 'between'
+        ? lastHalf(ca)
+        : 0
+
+  const vAxis = !horizontalBars ? (model.axes.value ?? model.axes.xy?.y) : null
+  const vAxisFs =
+    vAxis && vAxis.labelPos !== 'none'
+      ? (vAxis.tickLabel?.fontSize ?? model.theme.fontSize ?? DEFAULTS.axisFontSize)
+      : null
+
   const manual = model.plotAreaLayout
-  const { chartArea, plotArea: autoPlot, titleBox, legendBox } = partition({
+  const lp = legendLayout && model.legend ? model.legend.pos : null
+  const { chartArea, plotArea: autoPlot } = partition({
     drawBox,
     borderWidth: borderW,
-    padding: PAD,
+    padding: PAD + MARGIN,
     titleHeight,
-    legend: legendLayout && model.legend ? { size: legendLayout.size, pos: model.legend.pos } : null,
+    // the legend block sits EDGE from the chart edge, GAP from the plot
+    legend: legendLayout && lp ? { size: EDGE + legendLayout.size + GAP - MARGIN, pos: lp } : null,
     // a manual plot box owns its own placement — don't also reserve gutters
     gutters: manual
       ? undefined
       : {
           left: (va?.gutter ?? 0) + (sy?.gutter ?? 0) + (cav?.gutter ?? 0),
-          right: v2?.gutter ?? 0,
+          right: v2 ? v2.gutter : overhang,
+          // the top label of a vertical value axis sticks up half its height;
+          // PowerPoint absorbs 6 pt of that and reserves the rest
+          top: vAxisFs != null ? Math.max(0, vAxisFs / 2 - 6) : 0,
           bottom: (ca?.gutter ?? 0) + (sx?.gutter ?? 0) + (vah?.gutter ?? 0),
         },
   })
+  // the legend's own box: flowed legends centre on the chart, stacked ones
+  // centre between the title and the chart's bottom edge
+  let legendBox: Box | null = null
+  if (legendLayout && lp) {
+    const { blockW, blockH } = legendLayout
+    const cx = contentX + (contentW - blockW) / 2
+    const cy = (titleBottom + drawBox.y + drawBox.h) / 2 - blockH / 2
+    legendBox =
+      lp === 'b'
+        ? { x: cx, y: contentY + contentH - EDGE - blockH, w: blockW, h: blockH }
+        : lp === 't'
+          ? { x: cx, y: (titleTight ? titleBottom + GAP : contentY + EDGE), w: blockW, h: blockH }
+          : lp === 'l'
+            ? { x: contentX + EDGE, y: cy, w: blockW, h: blockH }
+            : { x: contentX + contentW - EDGE - blockW, y: cy, w: blockW, h: blockH }
+  }
+  const titleBox: Box | null = titleTight
+  // pie / doughnut: PowerPoint's plot area is the largest centred SQUARE
+  const round = model.plotKind === 'pie' || model.plotKind === 'doughnut'
+  // … shrunk by 1.15 when data labels sit outside the slices — regardless of how
+  // long the labels are (464 → 403.3, 440.1 → 382.4, 496.4 → 431.6 measured).
+  // Centre / inside-end labels leave it alone.
+  const pdl = model.pie?.dLbls
+  const pieLabels =
+    !!pdl && !!(pdl.showVal || pdl.showPercent || pdl.showCatName || pdl.showSerName) && pdl.position !== 'ctr' && pdl.position !== 'inEnd'
+  const side = Math.min(autoPlot.w, autoPlot.h) / (pieLabels ? 1.15 : 1)
+  // radar: the same centred square, inset on every side for the category labels
+  // (10.25 pt at 12 pt labels → 0.854·fontSize); the outer ring touches it
+  const radarInset = model.radar ? 0.854 * (model.theme.fontSize ?? DEFAULTS.axisFontSize) : 0
+  const rSide = Math.max(0, Math.min(autoPlot.w, autoPlot.h) - 2 * radarInset)
+  const radarPlot: Box = { x: autoPlot.x + (autoPlot.w - rSide) / 2, y: autoPlot.y + (autoPlot.h - rSide) / 2, w: rSide, h: rSide }
+  const squarePlot: Box = { x: autoPlot.x + (autoPlot.w - side) / 2, y: autoPlot.y + (autoPlot.h - side) / 2, w: side, h: side }
   const plotArea = manual
     ? {
         x: drawBox.x + manual.x * drawBox.w,
@@ -152,7 +228,11 @@ export function paintChart(model: ChartModel, surface: Surface, ctx: PaintCtx): 
         w: manual.w * drawBox.w,
         h: manual.h * drawBox.h,
       }
-    : autoPlot
+    : round
+      ? squarePlot
+      : model.radar
+        ? radarPlot
+        : autoPlot
 
   // ── chartSpace frame ───────────────────────────────────
   if (model.chartSpace.fill || model.chartSpace.stroke) {
@@ -214,7 +294,13 @@ export function paintChart(model: ChartModel, surface: Surface, ctx: PaintCtx): 
     const valScale = linearScale(value.domain, yRange)
     const val2Scale = value2 ? linearScale(value2.domain, yRange) : valScale
     const band = bandScale(cat.categories.length, [plotArea.x, plotArea.x + plotArea.w])
-    const anchors = cat.categories.map((_, i) => band.center(i))
+    // `midCat` (area charts): points sit ON the category boundaries, so the
+    // first and last reach the plot edges; `between`: mid-band
+    const nCat = cat.categories.length
+    const anchors =
+      cat.crossBetween === 'midCat' && nCat > 1
+        ? cat.categories.map((_, i) => plotArea.x + (i / (nCat - 1)) * plotArea.w)
+        : cat.categories.map((_, i) => band.center(i))
     const boundaries = [plotArea.x, ...cat.categories.map((_, i) => band.start(i) + band.step)]
 
     const majorCoords = value.ticks.map(valScale)
@@ -262,7 +348,7 @@ export function paintChart(model: ChartModel, surface: Surface, ctx: PaintCtx): 
 
   // ── title ──────────────────────────────────────────────
   if (model.title && titleMeasured) {
-    const at = titleAt ?? (titleBox ? { x: titleBox.x, y: titleBox.y } : null)
+    const at = titleAt ?? (titleBox ? { x: titleBox.x, y: titleBox.y + (titleBox.h - titleMeasured.h) / 2 } : null)
     if (at)
       surface.layer('title', () =>
         surface.text(titleMeasured.layout, at, undefined, { role: 'title' }),
@@ -271,7 +357,7 @@ export function paintChart(model: ChartModel, surface: Surface, ctx: PaintCtx): 
 
   // ── legend ─────────────────────────────────────────────
   if (legendLayout && legendBox && model.legend) {
-    surface.layer('legend', () => drawLegend(surface, legendLayout, legendBox, model.legend!.pos))
+    surface.layer('legend', () => drawLegend(surface, legendLayout, legendBox))
   }
 }
 
@@ -402,7 +488,7 @@ function drawColBarPlot(
       barDir: 'col',
       font: {
         fontFamily: theme.fontFamily,
-        fontSize: dl.txPr?.fontSize ?? DEFAULTS.labelFontSize,
+        fontSize: dl.txPr?.fontSize ?? (theme.fontSize ?? DEFAULTS.labelFontSize),
         color: dl.txPr?.color ?? theme.fontColor,
       },
       measure,
@@ -560,7 +646,7 @@ function paintHBars(
         barDir: 'bar',
         font: {
           fontFamily: model.theme.fontFamily,
-          fontSize: dl.txPr?.fontSize ?? DEFAULTS.labelFontSize,
+          fontSize: dl.txPr?.fontSize ?? (model.theme.fontSize ?? DEFAULTS.labelFontSize),
           color: dl.txPr?.color ?? model.theme.fontColor,
         },
         measure,
@@ -588,15 +674,13 @@ function paintRadar(model: ChartModel, surface: Surface, plot: Box, measure: Mea
   const r = model.radar!
   const font = {
     fontFamily: model.theme.fontFamily,
-    fontSize: DEFAULTS.axisFontSize,
+    fontSize: (model.theme.fontSize ?? DEFAULTS.axisFontSize),
     color: model.theme.fontColor,
   }
   const catLabels = model.categories.map((c) => measure([{ text: String(c), ...font }]))
   const tickLabels = r.ticks.map((t) => measure([{ text: r.format(t), ...font }]))
-  const maxLabelW = catLabels.reduce((m, l) => Math.max(m, l.w), 0)
-
   const size = Math.min(plot.w, plot.h)
-  const radius = Math.max(12, size / 2 - (maxLabelW + 14))
+  const radius = size / 2 // the plot square is already inset for the labels
   const geo = radarGeometry({
     cx: plot.x + plot.w / 2,
     cy: plot.y + plot.h / 2,
@@ -632,9 +716,10 @@ function resolveMarker(s: ResolvedSeries, si: number, theme: ChartTheme): Marker
   const fill = m?.fill && typeof m.fill === 'object' ? resolveColor(theme, m.fill.color) : s.color
   return {
     symbol: (m?.symbol as MarkerStyle['symbol']) ?? MARKER_CYCLE[si % MARKER_CYCLE.length],
-    size: m?.size ?? 5,
+    // PowerPoint's automatic marker: 7 pt, filled and outlined in the series colour
+    size: m?.size ?? 7,
     fill,
-    line: { paint: { kind: 'solid', color: '#FFFFFF' }, width: 1 },
+    line: { paint: { kind: 'solid', color: fill }, width: 0.75 },
   }
 }
 

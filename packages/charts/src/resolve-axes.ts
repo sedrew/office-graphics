@@ -84,7 +84,7 @@ function axisStroke(del: boolean | undefined, color: string): Stroke | null {
 function tickLabelFont(txPr: TextProps | undefined, theme: ChartTheme): Omit<TextRunLike, 'text'> {
   return {
     fontFamily: txPr?.fontFamily ?? theme.fontFamily,
-    fontSize: txPr?.fontSize ?? DEFAULTS.axisFontSize,
+    fontSize: txPr?.fontSize ?? (theme.fontSize ?? DEFAULTS.axisFontSize),
     bold: txPr?.bold ?? false,
     italic: txPr?.italic ?? false,
     color: txPr?.color ?? theme.fontColor,
@@ -92,13 +92,42 @@ function tickLabelFont(txPr: TextProps | undefined, theme: ChartTheme): Omit<Tex
 }
 
 /** Build a value axis from a raw `[lo, hi]` extent + its spec + placement. */
+/** Estimated length of a vertical / horizontal value axis, pt (see `estimateAxisSpan`). */
+export interface AxisSpan {
+  vertical: number
+  horizontal: number
+}
+
+/**
+ * How many major intervals an automatic value axis may have — PowerPoint fits
+ * the labels along the axis and never goes past 10. Fitted on PowerPoint 16.93
+ * (`tests/layout/gen-probe.py`, labels 12 / 24 pt, axes 26–850 pt):
+ *   vertical   one interval per  fontSize + 1.5 pt
+ *   horizontal one interval per  1.75 × the widest label
+ */
+function maxIntervals(
+  s: SpecAxis,
+  hi: number,
+  pos: 'l' | 'r' | 't' | 'b',
+  theme: ChartTheme,
+  span: AxisSpan | undefined,
+): number {
+  const cap = DEFAULTS.targetValueTicks
+  if (!span) return cap
+  const fs = s.txPr?.fontSize ?? theme.fontSize ?? DEFAULTS.axisFontSize
+  if (pos === 'l' || pos === 'r') return Math.min(cap, Math.max(1, Math.floor(span.vertical / (fs + 1.5))))
+  // no text measurer at resolve time: ~0.55 em per character of the largest label
+  const chars = makeFormatter(s.numFmt ?? 'general')(Math.abs(hi) || 1).length
+  return Math.min(cap, Math.max(1, Math.floor(span.horizontal / (1.75 * chars * 0.55 * fs))))
+}
+
 export function buildValueAxis(
   spec: SpecAxis | undefined,
   lo: number,
   hi: number,
   pos: 'l' | 'r' | 't' | 'b',
   theme: ChartTheme,
-  opts: { forcesZero?: boolean; percent?: boolean; majorGridDefault?: boolean } = {},
+  opts: { forcesZero?: boolean; percent?: boolean; majorGridDefault?: boolean; span?: AxisSpan } = {},
 ): ResolvedValueAxis {
   const s = spec ?? ({ id: 0, kind: 'val', axPos: pos } as SpecAxis)
   const nd = opts.percent
@@ -108,7 +137,7 @@ export function buildValueAxis(
     : niceDomain(
         s.scaling?.min ?? lo,
         s.scaling?.max ?? hi,
-        DEFAULTS.targetValueTicks,
+        maxIntervals(s, hi, pos, theme, opts.span),
         opts.forcesZero ?? false,
       )
   const min = s.scaling?.min ?? nd.min
@@ -137,7 +166,7 @@ export function buildValueAxis(
     minorTickMark: s.minorTickMark ?? 'none',
     labelPos: s.tickLblPos ?? 'nextTo',
     title: s.title
-      ? { runs: runsFrom(s.title.text, s.title.txPr, theme, { fontSize: DEFAULTS.axisFontSize }) }
+      ? { runs: runsFrom(s.title.text, s.title.txPr, theme, { fontSize: DEFAULTS.axisTitleFontSize }) }
       : null,
     tickLabel: tickLabelFont(s.txPr, theme),
     reversed: s.scaling?.orientation === 'maxMin',
@@ -150,6 +179,7 @@ export function resolveAxes(
   series: (number | null)[][],
   categories: (string | number)[],
   theme: ChartTheme,
+  span?: AxisSpan,
 ): ResolvedAxes {
   // ── scatter / bubble: two numeric axes ─────────────────
   if (plot && plot.type === 'scatter') {
@@ -164,8 +194,9 @@ export function resolveAxes(
       category: null,
       value2: null,
       xy: {
-        x: buildValueAxis(xSpec, xlo, xhi, 'b', theme, { majorGridDefault: true }),
-        y: buildValueAxis(ySpec, ylo, yhi, 'l', theme, { majorGridDefault: true }),
+        // only the y axis carries gridlines unless the x axis asks for them
+        x: buildValueAxis(xSpec, xlo, xhi, 'b', theme, { majorGridDefault: false, span }),
+        y: buildValueAxis(ySpec, ylo, yhi, 'l', theme, { majorGridDefault: true, span }),
       },
     }
   }
@@ -199,6 +230,7 @@ export function resolveAxes(
   const value = buildValueAxis(valSpec, lo, hi, valueHorizontal ? 'b' : 'l', theme, {
     forcesZero,
     percent,
+    span,
   })
 
   // ── category axis ──────────────────────────────────────
@@ -213,10 +245,12 @@ export function resolveAxes(
     majorTickMark: catSpec.majorTickMark ?? 'out',
     labelPos: catSpec.tickLblPos ?? 'nextTo',
     title: catSpec.title
-      ? { runs: runsFrom(catSpec.title.text, catSpec.title.txPr, theme, { fontSize: DEFAULTS.axisFontSize }) }
+      ? { runs: runsFrom(catSpec.title.text, catSpec.title.txPr, theme, { fontSize: DEFAULTS.axisTitleFontSize }) }
       : null,
     tickLabel: tickLabelFont(catSpec.txPr, theme),
-    crossBetween: catSpec.crossBetween ?? (plot.type === 'bar' ? 'between' : 'midCat'),
+    // absent `c:crossBetween`: only area charts anchor points ON the category
+    // boundaries; bars AND lines sit mid-band (measured on PowerPoint 16.93)
+    crossBetween: catSpec.crossBetween ?? (plot.type === 'area' ? 'midCat' : 'between'),
     reversed: valueHorizontal
       ? catSpec.scaling?.orientation !== 'minMax'
       : catSpec.scaling?.orientation === 'maxMin',

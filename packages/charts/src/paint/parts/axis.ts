@@ -18,10 +18,24 @@ import type { ResolvedCategoryAxis, ResolvedValueAxis } from '../../resolve-axes
 
 const TICK = 4
 const LABEL_GAP = 3
-const TITLE_GAP = 5
+// Gutter metrics measured on PowerPoint 16.93 (`tests/layout`, 12 pt labels):
+// Gutter metrics measured on PowerPoint 16.93 over label sizes 8–24 pt
+// (`tests/layout/gen-probe.py`):
+//   gutter = label extent + (19/24·fs − 4.5), where a horizontal label's extent
+//   is 19/24·fs and a vertical-axis label's is its measured width;
+//   a titled axis adds 6 pt and then a title band of 1.3·titleSize + 3 pt.
+const LABEL_LINE = 19 / 24
+const labelPad = (fs: number) => LABEL_LINE * fs - 4.5
+const TITLED_PAD = 6
+
+/** Thickness of a title band (chart title, axis title) for a font size, pt. */
+export function titleBand(fontSize: number): number {
+  return 1.3 * fontSize + 3
+}
+const runSize = (runs: readonly TextRunLike[], fallback: number) => runs[0]?.fontSize ?? fallback
 
 function axisFont(theme: ChartTheme): Omit<TextRunLike, 'text'> {
-  return { fontFamily: theme.fontFamily, fontSize: DEFAULTS.axisFontSize, color: theme.fontColor }
+  return { fontFamily: theme.fontFamily, fontSize: (theme.fontSize ?? DEFAULTS.axisFontSize), color: theme.fontColor }
 }
 
 function hasOut(m: string): boolean {
@@ -37,6 +51,8 @@ export interface ValueAxisLayout {
   gutter: number
   labels: MeasuredText[]
   titleM: MeasuredText | null
+  /** Thickness of the axis-title band at the gutter's outer edge (0 = no title). */
+  titleBand: number
 }
 
 export function layoutValueAxis(
@@ -48,13 +64,16 @@ export function layoutValueAxis(
   const labels =
     axis.labelPos === 'none' ? [] : axis.ticks.map((t) => measure([{ text: axis.format(t), ...font }]))
   const maxW = labels.reduce((m, l) => Math.max(m, l.w), 0)
-  let gutter = (hasOut(axis.majorTickMark) ? TICK : 0) + (labels.length ? LABEL_GAP + maxW : 0)
+  const fs = font.fontSize ?? DEFAULTS.axisFontSize
+  let gutter = labels.length ? Math.max(0, maxW + labelPad(fs)) : 0
   let titleM: MeasuredText | null = null
+  let band = 0
   if (axis.title) {
     titleM = measure(axis.title.runs)
-    gutter += TITLE_GAP + titleM.h
+    band = titleBand(runSize(axis.title.runs, DEFAULTS.axisTitleFontSize))
+    gutter += TITLED_PAD + band
   }
-  return { gutter, labels, titleM }
+  return { gutter, labels, titleM, titleBand: band }
 }
 
 export function drawValueAxis(
@@ -102,7 +121,8 @@ export function drawValueAxis(
   if (axis.title && layout.titleM) {
     const m = layout.titleM
     const y = plot.y + plot.h / 2 + (right ? -m.w / 2 : m.w / 2)
-    const x = right ? edge + layout.gutter - m.h : edge - layout.gutter + m.h
+    const inset = (layout.titleBand - m.h) / 2
+    const x = right ? edge + layout.gutter - inset - m.h : edge - layout.gutter + inset + m.h
     surface.text(m.layout, { x, y }, { rotate: right ? 90 : -90 }, { role: 'axis-title', axis: ax })
   }
 }
@@ -113,6 +133,8 @@ export interface HValueAxisLayout {
   gutter: number
   labels: MeasuredText[]
   titleM: MeasuredText | null
+  /** Thickness of the axis-title band at the gutter's outer edge (0 = no title). */
+  titleBand: number
 }
 
 export function layoutValueAxisH(
@@ -123,14 +145,16 @@ export function layoutValueAxisH(
   const font = axis.tickLabel ?? axisFont(theme)
   const labels =
     axis.labelPos === 'none' ? [] : axis.ticks.map((t) => measure([{ text: axis.format(t), ...font }]))
-  const maxH = labels.reduce((m, l) => Math.max(m, l.h), 0)
-  let gutter = (hasOut(axis.majorTickMark) ? TICK : 0) + (labels.length ? LABEL_GAP + maxH : 0)
+  const fs = font.fontSize ?? DEFAULTS.axisFontSize
+  let gutter = labels.length ? Math.max(0, LABEL_LINE * fs + labelPad(fs)) : 0
   let titleM: MeasuredText | null = null
+  let band = 0
   if (axis.title) {
     titleM = measure(axis.title.runs)
-    gutter += TITLE_GAP + titleM.h
+    band = titleBand(runSize(axis.title.runs, DEFAULTS.axisTitleFontSize))
+    gutter += TITLED_PAD + band
   }
-  return { gutter, labels, titleM }
+  return { gutter, labels, titleM, titleBand: band }
 }
 
 export function drawValueAxisH(
@@ -159,7 +183,7 @@ export function drawValueAxisH(
   }
   if (axis.title && layout.titleM) {
     const m = layout.titleM
-    surface.text(m.layout, { x: plot.x + plot.w / 2 - m.w / 2, y: baseY + layout.gutter - m.h })
+    surface.text(m.layout, { x: plot.x + plot.w / 2 - m.w / 2, y: baseY + layout.gutter - (layout.titleBand + m.h) / 2 })
   }
 }
 
@@ -169,6 +193,8 @@ export interface CategoryAxisLayout {
   gutter: number
   labels: MeasuredText[]
   titleM: MeasuredText | null
+  /** Thickness of the axis-title band at the gutter's outer edge (0 = no title). */
+  titleBand: number
 }
 
 export function layoutCategoryAxis(
@@ -181,14 +207,16 @@ export function layoutCategoryAxis(
     axis.labelPos === 'none'
       ? []
       : axis.categories.map((c) => measure([{ text: axis.format(c), ...font }]))
-  const maxH = labels.reduce((m, l) => Math.max(m, l.h), 0)
-  let gutter = (hasOut(axis.majorTickMark) ? TICK : 0) + (labels.length ? LABEL_GAP + maxH : 0)
+  const fs = font.fontSize ?? DEFAULTS.axisFontSize
+  let gutter = labels.length ? Math.max(0, LABEL_LINE * fs + labelPad(fs)) : 0
   let titleM: MeasuredText | null = null
+  let band = 0
   if (axis.title) {
     titleM = measure(axis.title.runs)
-    gutter += TITLE_GAP + titleM.h
+    band = titleBand(runSize(axis.title.runs, DEFAULTS.axisTitleFontSize))
+    gutter += TITLED_PAD + band
   }
-  return { gutter, labels, titleM }
+  return { gutter, labels, titleM, titleBand: band }
 }
 
 export function drawCategoryAxis(
@@ -233,7 +261,7 @@ export function drawCategoryAxis(
 
   if (axis.title && layout.titleM) {
     const m = layout.titleM
-    surface.text(m.layout, { x: plot.x + plot.w / 2 - m.w / 2, y: baseY + layout.gutter - m.h }, undefined, {
+    surface.text(m.layout, { x: plot.x + plot.w / 2 - m.w / 2, y: baseY + layout.gutter - (layout.titleBand + m.h) / 2 }, undefined, {
       role: 'axis-title',
       axis: 'category',
     })
@@ -253,13 +281,16 @@ export function layoutCategoryAxisV(
       ? []
       : axis.categories.map((c) => measure([{ text: axis.format(c), ...font }]))
   const maxW = labels.reduce((m, l) => Math.max(m, l.w), 0)
-  let gutter = (hasOut(axis.majorTickMark) ? TICK : 0) + (labels.length ? LABEL_GAP + maxW : 0)
+  const fs = font.fontSize ?? DEFAULTS.axisFontSize
+  let gutter = labels.length ? Math.max(0, maxW + labelPad(fs)) : 0
   let titleM: MeasuredText | null = null
+  let band = 0
   if (axis.title) {
     titleM = measure(axis.title.runs)
-    gutter += TITLE_GAP + titleM.h
+    band = titleBand(runSize(axis.title.runs, DEFAULTS.axisTitleFontSize))
+    gutter += TITLED_PAD + band
   }
-  return { gutter, labels, titleM }
+  return { gutter, labels, titleM, titleBand: band }
 }
 
 export function drawCategoryAxisV(
@@ -300,7 +331,7 @@ export function drawCategoryAxisV(
     const m = layout.titleM
     surface.text(
       m.layout,
-      { x: plot.x - layout.gutter + m.h, y: plot.y + plot.h / 2 + m.w / 2 },
+      { x: plot.x - layout.gutter + (layout.titleBand - m.h) / 2 + m.h, y: plot.y + plot.h / 2 + m.w / 2 },
       { rotate: -90 },
     )
   }

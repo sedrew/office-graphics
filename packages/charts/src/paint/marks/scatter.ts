@@ -37,7 +37,7 @@ export function drawScatter(surface: Surface, plot: Box, series: ScatterSeriesDr
         const p = s.points[i]
         if (s.sizes) {
           surface.circle(p, Math.max(1, s.sizes[i] ?? 0), {
-            fill: { kind: 'solid', color: s.color, alpha: 0.6 },
+            fill: { kind: 'solid', color: s.color },
             stroke: { paint: { kind: 'solid', color: s.color }, width: 1 },
           })
         } else if (s.marker.symbol !== 'none') {

@@ -16,6 +16,7 @@ import type { Paint, Stroke, TextRunLike } from './surface/types.js'
 import { resolveAxes, buildValueAxis, type ResolvedAxes } from './resolve-axes.js'
 import { runsFrom } from './text-runs.js'
 import { niceDomain } from 'core/geometry/nice.js'
+import type { AxisSpan } from './resolve-axes.js'
 import { tickValues } from 'core/geometry/ticks.js'
 import { makeFormatter } from './format.js'
 import { valueExtent, type Grouping } from 'core/geometry/domain.js'
@@ -161,7 +162,45 @@ export interface ChartModel {
   dispBlanksAs: 'gap' | 'zero' | 'span'
 }
 
-export function resolveChart(spec: ChartSpec, themeIn?: Partial<ChartTheme>): ChartModel {
+/**
+ * Rough length of the value axes before layout runs — the same frame metrics
+ * `paint/chart.ts` applies (title band, legend strip, label gutters), without
+ * measuring text. Only used to bound the number of major intervals.
+ */
+function estimateAxisSpan(
+  spec: ChartSpec,
+  theme: ChartTheme,
+  size: { width: number; height: number },
+): AxisSpan {
+  const pad = spec.chartSpace?.padding ?? 5
+  const edge = pad + 1
+  const margin = pad + 6
+  const fs = theme.fontSize ?? DEFAULTS.axisFontSize
+  const band = (f: number) => 1.3 * f + 3
+  const lfs = theme.fontSize ?? DEFAULTS.legendFontSize
+  const legend = spec.legend ? (spec.legend.position ?? 'b') : null
+  const axesSpec = spec.plotArea.axes ?? []
+  const titled = (pos: string[]) => axesSpec.some((a) => pos.includes(a.axPos) && a.title)
+
+  let top = spec.title ? edge + band(spec.title.txPr?.fontSize ?? DEFAULTS.titleFontSize) + 11 : margin
+  let bottom = margin + (19 / 12) * fs - 4.5 + (titled(['b']) ? 6 + band(DEFAULTS.axisTitleFontSize) : 0)
+  if (legend === 'b') bottom += edge + 0.99 * lfs + 6 + 11 - margin
+  if (legend === 't') top += 0.99 * lfs + 6 + 11
+  // side strips: a few label characters wide — enough for an interval count
+  let side = 2 * margin + 3 * fs + (titled(['l', 'r']) ? 6 + band(DEFAULTS.axisTitleFontSize) : 0)
+  if (legend === 'r' || legend === 'l' || legend === 'tr') side += edge + 6 * lfs + 11 - margin
+  return {
+    vertical: Math.max(0, size.height - top - bottom),
+    horizontal: Math.max(0, size.width - side),
+  }
+}
+
+export function resolveChart(
+  spec: ChartSpec,
+  themeIn?: Partial<ChartTheme>,
+  /** Chart box, pt — lets automatic value axes pick a major unit that fits. */
+  size?: { width: number; height: number },
+): ChartModel {
   const theme: ChartTheme = { ...DEFAULT_THEME, ...themeIn }
 
   // ── chartSpace ───────────────────────────────────────────
@@ -234,6 +273,7 @@ export function resolveChart(spec: ChartSpec, themeIn?: Partial<ChartTheme>): Ch
 
   // ── primary plot → series + categories + axes ────────────
   const plot = spec.plotArea.plots[0]
+  const span = size ? estimateAxisSpan(spec, theme, size) : undefined
   const { plotKind, series, categories } = resolvePlot(plot, spec, theme)
   const axes = resolveAxes(
     plot,
@@ -241,6 +281,7 @@ export function resolveChart(spec: ChartSpec, themeIn?: Partial<ChartTheme>): Ch
     series.map((s) => s.values),
     categories,
     theme,
+    span,
   )
 
   // ── all cartesian plots (combo) + secondary value axis ──
@@ -303,7 +344,7 @@ export function resolveChart(spec: ChartSpec, themeIn?: Partial<ChartTheme>): Ch
       const forcesZero = plots.some(
         (rp) => !rp.secondary && (rp.kind === 'bar' || rp.kind === 'area'),
       )
-      axes.value = buildValueAxis(primSpec, plo, phi, 'l', theme, { forcesZero })
+      axes.value = buildValueAxis(primSpec, plo, phi, 'l', theme, { forcesZero, span })
 
       if (plots.some((rp) => rp.secondary)) {
         const secSpec = specAxes.find((a) => a.kind === 'val' && a.axPos === 'r')
@@ -362,7 +403,7 @@ export function resolveChart(spec: ChartSpec, themeIn?: Partial<ChartTheme>): Ch
     const flat = series.flatMap((s) => s.values.filter((v): v is number => v != null))
     const lo = Math.min(0, ...flat)
     const hi = flat.length ? Math.max(...flat) : 1
-    const nd = niceDomain(valSpec?.scaling?.min ?? lo, valSpec?.scaling?.max ?? hi, 5, true)
+    const nd = niceDomain(valSpec?.scaling?.min ?? lo, valSpec?.scaling?.max ?? hi, DEFAULTS.targetValueTicks, true, false)
     const min = valSpec?.scaling?.min ?? nd.min
     const max = valSpec?.scaling?.max ?? nd.max
     const step = valSpec?.majorUnit ?? nd.step
@@ -388,7 +429,7 @@ export function resolveChart(spec: ChartSpec, themeIn?: Partial<ChartTheme>): Ch
       dLbls: plot.dLbls ?? rings[rings.length - 1]?.dLbls ?? null,
       centerText:
         plot.type === 'doughnut' && plot.centerText
-          ? { runs: runsFrom(plot.centerText, undefined, theme, { fontSize: DEFAULTS.titleFontSize, bold: true }) }
+          ? { runs: runsFrom(plot.centerText, undefined, theme, { fontSize: (theme.fontSize ?? DEFAULTS.titleFontSize), bold: true }) }
           : null,
     }
   }
@@ -398,7 +439,9 @@ export function resolveChart(spec: ChartSpec, themeIn?: Partial<ChartTheme>): Ch
   if (spec.legend !== false && spec.legend) {
     const raw = spec.legend.position ?? 'b'
     const pos = raw === 'tr' ? 'r' : raw
-    const marker: 'box' | 'line' = plotKind === 'line' || plotKind === 'radar' ? 'line' : 'box'
+    // a filled radar is an area: PowerPoint keys it with a box, like bars
+    const filledRadar = plot.type === 'radar' && plot.radarStyle === 'filled'
+    const marker: 'box' | 'line' = plotKind === 'line' || (plotKind === 'radar' && !filledRadar) ? 'line' : 'box'
     const entries: LegendEntry[] =
       plotKind === 'pie' || plotKind === 'doughnut'
         ? categories.map((c, i) => ({ label: String(c), color: seriesColor(theme, i), marker: 'box' }))
@@ -411,6 +454,12 @@ export function resolveChart(spec: ChartSpec, themeIn?: Partial<ChartTheme>): Ch
               })),
             )
           : series.map((s) => ({ label: s.name, color: s.color, marker }))
+    // A stacked legend (left / right) next to stacked COLUMNS lists the series
+    // top-down in stacking order — last series first — so it reads like the
+    // column beside it (seen on PowerPoint 16.93: "Strategy 8 … Strategy 1").
+    const stackedCols =
+      plot.type === 'bar' && plot.barDir !== 'bar' && (plot.grouping === 'stacked' || plot.grouping === 'percentStacked')
+    if (stackedCols && plots.length <= 1 && (pos === 'r' || pos === 'l')) entries.reverse()
     legend = { pos, entries }
   }
 

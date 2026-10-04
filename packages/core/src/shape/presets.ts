@@ -10,12 +10,14 @@
  * `adj` defaults mirror PowerPoint (`roundRect` → 0.16667·min(w,h), doughnut
  * hole → 0.5, arrow shaft → 0.5, …).
  */
-import type { PathCmd, Box } from '../geometry/types.js'
+import type { PathCmd, Box, Pt } from '../geometry/types.js'
 import { pathBBox } from '../path/ops.js'
 import { emitRoundedRectPath, uniformCorners, type CornerSpec, type Corners4 } from './corner.js'
 import { annularSector, polar } from './annular.js'
 import type { Shape } from './ir.js'
 import { shapeToPath } from './render/path.js'
+import { evalPresetDef } from './preset-def.js'
+import { PRESET_DEFS } from './preset-defs-data.js'
 
 export interface PresetInput {
   w: number
@@ -45,6 +47,18 @@ export interface ResolvedShape {
    * (`>1` lighter, `<1` darker). A renderer with no shading can ignore these.
    */
   shades?: { path: PathCmd[]; k: number; stroke?: false }[]
+  /**
+   * Stroke-only detail drawn over everything (DrawingML `fill="none"` paths):
+   * a smiley's mouth, a scroll's curl edges. Never filled.
+   */
+  details?: PathCmd[]
+  /**
+   * How `path` itself is painted, when not the default fill + outline:
+   * `fill: false` — a stroke-only shape (lines, connectors);
+   * `stroke: false` — DrawingML `stroke="false"`: the outline lives in
+   * `details` (an `arc`'s wedge is filled but only its curve is stroked).
+   */
+  paint?: { fill?: false; stroke?: false }
 }
 
 /** What a builder returns — `path` always; `ir` optional (`resolvePreset`
@@ -244,6 +258,18 @@ export type PresetName =
   | 'snip2SameRect'
   | 'squareTabs'
   | 'swooshArrow'
+  // lines / connectors (stroke-only) + the open arc
+  | 'arc'
+  | 'line'
+  | 'straightConnector1'
+  | 'bentConnector2'
+  | 'bentConnector3'
+  | 'bentConnector4'
+  | 'bentConnector5'
+  | 'curvedConnector2'
+  | 'curvedConnector3'
+  | 'curvedConnector4'
+  | 'curvedConnector5'
 
 const poly = (pts: [number, number][], close = true): PathCmd[] => {
   if (pts.length === 0) return []
@@ -307,7 +333,22 @@ function rectFamily(
 
 type Builder = (inp: PresetInput) => RawShape
 
-const BUILDERS: Record<PresetName, Builder> = {
+/** Presets that exist only as an ECMA-376 definition — no hand-written builder. */
+const DEF_ONLY = [
+  'arc',
+  'line',
+  'straightConnector1',
+  'bentConnector2',
+  'bentConnector3',
+  'bentConnector4',
+  'bentConnector5',
+  'curvedConnector2',
+  'curvedConnector3',
+  'curvedConnector4',
+  'curvedConnector5',
+] as const satisfies readonly PresetName[]
+
+const HAND_BUILDERS: Record<Exclude<PresetName, (typeof DEF_ONLY)[number]>, Builder> = {
   rect: (i) => ({ path: poly([[0, 0], [i.w, 0], [i.w, i.h], [0, i.h]]), textRect: full(i.w, i.h), width: i.w, height: i.h }),
 
   roundRect: (i) => {
@@ -500,6 +541,8 @@ const BUILDERS: Record<PresetName, Builder> = {
     const sweep = ((adjOr(i.adj, 1, 0) * DEG - start) % TAU + TAU) % TAU || TAU
     const end = start + sweep
     const rO = Math.min(cx, cy)
+    if (i.w !== i.h)
+      return { path: ellipseSector(i, 'pie', start, sweep), textRect: inset(i.w, i.h, 0.3), width: i.w, height: i.h }
     return {
       ir: { kind: 'arc', w: i.w, h: i.h, cx, cy, rOuter: rO, rInner: 0, startAngle: start, endAngle: end },
       path: annularSector({ cx, cy, rOuter: rO, startAngle: start, endAngle: end }),
@@ -514,6 +557,16 @@ const BUILDERS: Record<PresetName, Builder> = {
     const cy = i.h / 2
     const rO = Math.min(cx, cy)
     const hole = adjOr(i.adj, 0, 0.5)
+    if (i.w !== i.h) {
+      // hole ratio → DrawingML ring thickness `dr = ss·a`, a = (1 − hole) / 2, pinned to 0..0.5
+      const dr = Math.min(Math.max((1 - hole) / 2, 0), 0.5) * Math.min(i.w, i.h)
+      return {
+        path: ellipseSector(i, 'ring', -Math.PI / 2, Math.PI * 2, dr),
+        textRect: inset(i.w, i.h, 0.32),
+        width: i.w,
+        height: i.h,
+      }
+    }
     return {
       ir: { kind: 'arc', w: i.w, h: i.h, cx, cy, rOuter: rO, rInner: rO * hole, startAngle: 0, endAngle: Math.PI * 2 },
       path: annularSector({ cx, cy, rOuter: rO, rInner: rO * hole, startAngle: 0, endAngle: Math.PI * 2 }),
@@ -539,6 +592,8 @@ const BUILDERS: Record<PresetName, Builder> = {
     // adj3 = ring THICKNESS as a fraction of min(w,h), capped at 0.5. Default 0.25.
     const thick = Math.min(adjOr(i.adj, 2, 0.25), 0.5) * Math.min(i.w, i.h)
     const rI = Math.max(0, rO - thick)
+    if (i.w !== i.h)
+      return { path: ellipseSector(i, 'ring', s, sweep, thick), textRect: inset(i.w, i.h, 0.3), width: i.w, height: i.h }
     return {
       ir: { kind: 'arc', w: i.w, h: i.h, cx, cy, rOuter: rO, rInner: rI, startAngle: s, endAngle: s + sweep },
       path: annularSector({ cx, cy, rOuter: rO, rInner: rI, startAngle: s, endAngle: s + sweep }),
@@ -806,6 +861,8 @@ const BUILDERS: Record<PresetName, Builder> = {
     const a1 = adjOr(i.adj, 1, 0) * DEG
     const TAU = Math.PI * 2
     const sweep = ((a1 - a0) % TAU + TAU) % TAU || TAU
+    if (i.w !== i.h)
+      return { path: ellipseSector(i, 'chord', a0, sweep), textRect: inset(i.w, i.h, 0.3), width: i.w, height: i.h }
     const p0 = polar(cx, cy, R, a0)
     const p1 = polar(cx, cy, R, a0 + sweep)
     return {
@@ -2674,6 +2731,61 @@ function regularPolygon(i: PresetInput, sides: number, startAngle = -Math.PI / 2
   return { ...polyR(i.w, i.h, pts), textRect: inset(i.w, i.h, 0.2), width: i.w, height: i.h }
 }
 
+/**
+ * Point on an axis-aligned ellipse at a DrawingML *visual* angle — the
+ * direction of the ray from the centre (radians, +x origin, clockwise), which
+ * on a non-circular ellipse is not the ellipse parameter.
+ */
+function ellipsePt(cx: number, cy: number, rx: number, ry: number, a: number): Pt {
+  const t = Math.atan2(rx * Math.sin(a), ry * Math.cos(a))
+  return { x: cx + rx * Math.cos(t), y: cy + ry * Math.sin(t) }
+}
+
+/** Elliptical arc from visual angle `a0` over `sweep` (> 0 = clockwise), pen already at its start. */
+function ellipseArc(cx: number, cy: number, rx: number, ry: number, a0: number, sweep: number): PathCmd[] {
+  const n = Math.max(1, Math.ceil(Math.abs(sweep) / (Math.PI / 2) - 1e-9))
+  const out: PathCmd[] = []
+  for (let k = 1; k <= n; k++) {
+    const p = ellipsePt(cx, cy, rx, ry, a0 + (sweep * k) / n)
+    out.push(['A', rx, ry, 0, 0, sweep > 0 ? 1 : 0, p.x, p.y])
+  }
+  return out
+}
+
+/**
+ * The arc family (`pie` / `chord` / `donut` / `blockArc`) in a non-square box:
+ * DrawingML inscribes an ELLIPSE (`wd2` × `hd2`), and a ring's thickness `dr`
+ * is the same on both axes (inner radii `wd2 − dr`, `hd2 − dr`). `start` is
+ * 0 = 12 o'clock, clockwise, like `annularSector`.
+ */
+function ellipseSector(
+  i: PresetInput,
+  kind: 'pie' | 'chord' | 'ring',
+  start: number,
+  sweep: number,
+  dr = 0,
+): PathCmd[] {
+  const cx = i.w / 2
+  const cy = i.h / 2
+  const a0 = start - Math.PI / 2
+  const p0 = ellipsePt(cx, cy, cx, cy, a0)
+  const outer: PathCmd[] = [['M', p0.x, p0.y], ...ellipseArc(cx, cy, cx, cy, a0, sweep)]
+  if (kind === 'chord') return [...outer, ['Z']]
+  if (kind === 'pie') return [...outer, ['L', cx, cy], ['Z']]
+  const rx = cx - dr
+  const ry = cy - dr
+  if (rx <= 1e-6 || ry <= 1e-6) return [...outer, ['L', cx, cy], ['Z']]
+  const q = ellipsePt(cx, cy, rx, ry, a0 + sweep)
+  const full = sweep >= Math.PI * 2 - 1e-6
+  return [
+    ...outer,
+    full ? ['Z'] : ['L', q.x, q.y],
+    ...(full ? ([['M', q.x, q.y]] as PathCmd[]) : []),
+    ...ellipseArc(cx, cy, rx, ry, a0 + sweep, -sweep),
+    ['Z'],
+  ] as PathCmd[]
+}
+
 function star(i: PresetInput, points: number, innerRatio: number): RawShape {
   const raw: [number, number][] = []
   for (let k = 0; k < points * 2; k++) {
@@ -2767,12 +2879,178 @@ function irFromPath(cmds: PathCmd[], w: number, h: number): Shape {
   }
 }
 
+/**
+ * Presets evaluated from the ECMA-376 definition (`preset-defs-data.ts`)
+ * instead of a hand-written builder — the standard's guide formulas give the
+ * exact geometry at any box aspect and every adjust value. After editing this
+ * list run `tsx packages/shapes/tests/gen-preset-defs.ts`.
+ */
+export const DEF_DRIVEN: ReadonlySet<PresetName> = new Set<PresetName>([
+  // definition-only presets: lines, connectors, the open arc
+  'arc',
+  'line',
+  'straightConnector1',
+  'bentConnector2',
+  'bentConnector3',
+  'bentConnector4',
+  'bentConnector5',
+  'curvedConnector2',
+  'curvedConnector3',
+  'curvedConnector4',
+  'curvedConnector5',
+  // below 97 % against the PowerPoint export
+  'actionButtonReturn',
+  'actionButtonSound',
+  'actionButtonHelp',
+  'actionButtonMovie',
+  'star24',
+  'star32',
+  'flowChartCollate',
+  'flowChartSummingJunction',
+  'frame',
+  'funnel',
+  'upArrow',
+  'upDownArrow',
+  'chartStar',
+  'chartX',
+  // default geometry already matched; adjust slots were ignored or mis-scaled
+  'downArrowCallout',
+  'leftArrowCallout',
+  'rightArrowCallout',
+  'upArrowCallout',
+  'upDownArrowCallout',
+  'ribbon',
+  'ribbon2',
+  'ellipseRibbon',
+  'ellipseRibbon2',
+  'doubleWave',
+  'foldedCorner',
+  'uturnArrow',
+  'notchedRightArrow',
+  // default geometry was off (tuned on square boxes only)
+  'lineInv',
+  'circularArrow',
+  'leftCircularArrow',
+  'leftRightCircularArrow',
+  'curvedUpArrow',
+  'curvedDownArrow',
+  'swooshArrow',
+  'curvedLeftArrow',
+  'curvedRightArrow',
+  'noSmoking',
+  'mathMultiply',
+  'sun',
+  'gear9',
+  'smileyFace',
+  'gear6',
+  'pieWedge',
+  'teardrop',
+  'leftUpArrow',
+  'leftRightRibbon',
+  'leftRightUpArrow',
+  'mathPlus',
+  'leftRightArrowCallout',
+  'cloudCallout',
+  'quadArrowCallout',
+  'cloud',
+  'mathEqual',
+  'corner',
+  'mathDivide',
+  'flowChartOnlineStorage',
+  'plus',
+  'quadArrow',
+  'flowChartOfflineStorage',
+  'bentUpArrow',
+  'heart',
+  'halfFrame',
+  'stripedRightArrow',
+  'wave',
+  'bentArrow',
+  'leftBrace',
+  'rightBrace',
+  'flowChartMagneticDrum',
+  'flowChartTerminator',
+  'horizontalScroll',
+  'flowChartInputOutput',
+  'flowChartOffpageConnector',
+  'mathNotEqual',
+  'flowChartPreparation',
+  'flowChartDelay',
+  'flowChartMultidocument',
+  'flowChartDocument',
+  'verticalScroll',
+  'leftBracket',
+  'rightBracket',
+  'bracePair',
+  'lightningBolt',
+  'flowChartMagneticDisk',
+  'flowChartPunchedTape',
+  'flowChartManualInput',
+])
+
+/** `adj[]` slots whose public meaning is not the plain guide fraction. */
+const DEF_ADJ_KIND: Partial<Record<PresetName, ('frac' | 'minus1' | 'half')[]>> = {
+  star24: ['half'], // inner / outer radius ratio → guide stores half of it
+  star32: ['half'],
+  teardrop: ['minus1'], // 1 (round) … 2 (corner) → guide 0 … 1
+}
+
+/** DrawingML path fill mode → `shades[].k` lightness multiplier. */
+const SHADE_K = { lighten: 1.4, lightenLess: 1.2, darken: 0.6, darkenLess: 0.8 } as const
+
+function fromDef(name: PresetName, inp: PresetInput): RawShape {
+  const def = PRESET_DEFS[name]
+  // adj slots driven by a polar handle's angle are given in DEGREES (DrawingML
+  // sense: +x origin, clockwise); every other slot is a 0..1 fraction
+  const angular = new Set(def.ah.map((a) => (a.kind === 'polar' ? a.gdRefAng : undefined)))
+  const adj: Record<string, number> = {}
+  def.av.forEach((g, k) => {
+    const v = inp.adj?.[k]
+    if (v == null || Number.isNaN(v)) return
+    if (angular.has(g.name)) adj[g.name] = v * 60000
+    else {
+      const kind = DEF_ADJ_KIND[name]?.[k]
+      adj[g.name] = (kind === 'minus1' ? v - 1 : kind === 'half' ? v / 2 : v) * 100000
+    }
+  })
+  const ev = evalPresetDef(def, { w: inp.w, h: inp.h, adj })
+  const norm = ev.paths.filter((p) => p.fill === 'norm')
+  const details = ev.paths.filter((p) => p.fill === 'none').flatMap((p) => p.path)
+  const shades = ev.paths
+    .filter((p) => p.fill !== 'norm' && p.fill !== 'none')
+    .map((p) => ({
+      path: p.path,
+      k: SHADE_K[p.fill as keyof typeof SHADE_K],
+      ...(p.stroke ? {} : { stroke: false as const }),
+    }))
+  // a definition with no filled path (`line`, the connectors) is its stroke
+  const path = norm.length ? norm.flatMap((p) => p.path) : details
+  const paint = !norm.length
+    ? { fill: false as const }
+    : details.length && norm.every((p) => !p.stroke)
+      ? { stroke: false as const }
+      : undefined
+  return {
+    path,
+    textRect: ev.textRect,
+    width: inp.w,
+    height: inp.h,
+    ...(shades.length ? { shades } : {}),
+    ...(norm.length && details.length ? { details } : {}),
+    ...(paint ? { paint } : {}),
+  }
+}
+
 export function resolvePreset(name: PresetName, inp: PresetInput): ResolvedShape {
+  if (DEF_DRIVEN.has(name)) {
+    const r = fromDef(name, inp)
+    return { ir: irFromPath(r.path, r.width, r.height), ...r } as ResolvedShape
+  }
   const b = BUILDERS[name]
   if (!b) throw new Error(`unknown preset: ${name}`)
   const r = b(inp)
   const ir: Shape = r.ir ?? irFromPath(r.path, r.width, r.height)
-  return { ir, path: r.path, textRect: r.textRect, width: r.width, height: r.height, shades: r.shades }
+  return { ir, path: r.path, textRect: r.textRect, width: r.width, height: r.height, shades: r.shades, details: r.details, paint: r.paint }
 }
 
 /**
@@ -2789,5 +3067,10 @@ export function presetVisualBox(name: PresetName, inp: PresetInput): Box {
   const y = Math.min(0, p.y)
   return { x, y, w: Math.max(inp.w, p.x + p.w) - x, h: Math.max(inp.h, p.y + p.h) - y }
 }
+
+const BUILDERS = {
+  ...HAND_BUILDERS,
+  ...Object.fromEntries(DEF_ONLY.map((n) => [n, (i: PresetInput) => fromDef(n, i)])),
+} as Record<PresetName, Builder>
 
 export const PRESET_NAMES = Object.keys(BUILDERS) as PresetName[]

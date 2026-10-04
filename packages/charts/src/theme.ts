@@ -11,6 +11,12 @@ export interface ChartTheme {
   /** accent1..accent6, cycled per series; `'accentN'` in a spec resolves here. */
   palette: string[]
   fontFamily: string
+  /**
+   * Chart-wide font size, pt (= the chartSpace `c:txPr` size). When set it
+   * replaces every per-element default (title / legend / axis / data labels),
+   * exactly like PowerPoint; an element's own `txPr.fontSize` still wins.
+   */
+  fontSize?: number
   /** Default text color (labels, legend, titles). */
   fontColor: string
   /** Axis line + tick color. */

@@ -123,8 +123,10 @@ export function endpointToCenter(e: EndpointArc): CenterArc {
  * DrawingML `arcTo(wR, hR, stAng, swAng)` → one SVG `A` command.
  *
  * The pen is at `from`. DrawingML angles are 60000ths of a degree, measured
- * from +x, clockwise (y-down). The arc's centre is derived from the current
- * point and the start angle:  C = from − (wR·cos stAng, hR·sin stAng).
+ * from +x, clockwise (y-down). They are *visual* angles — the direction of the
+ * ray from the centre — so on a non-circular ellipse they are first mapped to
+ * the ellipse parameter `t = atan2(wR·sin a, hR·cos a)`. The arc's centre is
+ * derived from the current point:  C = from − (wR·cos t0, hR·sin t0).
  */
 export function drawmlArcTo(
   from: Pt,
@@ -133,8 +135,14 @@ export function drawmlArcTo(
   stAng60k: number,
   swAng60k: number,
 ): PathCmd {
-  const st = deg60kToRad(stAng60k)
-  const sw = deg60kToRad(swAng60k)
+  // visual angle → ellipse parameter, kept on the same turn as the input
+  const param = (a: number) => {
+    const t = Math.atan2(wR * Math.sin(a), hR * Math.cos(a))
+    return t + 2 * Math.PI * Math.round((a - t) / (2 * Math.PI))
+  }
+  const st0 = deg60kToRad(stAng60k)
+  const st = param(st0)
+  const sw = param(st0 + deg60kToRad(swAng60k)) - st
   const cx = from.x - wR * Math.cos(st)
   const cy = from.y - hR * Math.sin(st)
   const end = ellipsePoint(

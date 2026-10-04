@@ -6,7 +6,7 @@ aside: false
 
 # Shape playground
 
-All **179 preset shapes** the engine implements (of the ~187 in the full MS
+All **190 preset shapes** the engine implements (the 187 of the full MS
 Office set), grouped in the dropdown — the list holds icons only, hover one to
 see its name. Every shape is drawn as an SVG from `shapes`
 (`ShapeSpec → core/shape → PathCmd[] → SVG`). The panel on the right exposes

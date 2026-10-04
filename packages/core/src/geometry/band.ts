@@ -4,13 +4,19 @@
  * PowerPoint model (per DrawingML c:barChart):
  *
  *   slot        = plotSpan / categoryCount
- *   clusterW    = slot / (1 + gapWidth/100)          gapWidth default 150 → slot/2.5
- *   clusterPad  = (slot - clusterW) / 2              equal gap on each side
+ *   `gapWidth` is a percentage of ONE BAR's width (not of the cluster):
+ *     units    = S + (S-1)·(-overlap/100)            cluster width in bar widths
+ *     barW     = slot / (units + gapWidth/100)
+ *     clusterW = barW · units
+ *     clusterPad = (slot - clusterW) / 2             equal gap on each side
+ *   Measured on PowerPoint 16.93: 3 series, gapWidth 25, overlap 0, slot
+ *   221.84 → barW 68.26 = slot / 3.25.
  *
- *   clustered (S series, overlap default -27):
- *     barW  = clusterW / (S + (S-1)·(-overlap/100))
+ *   clustered (S series, overlap default 0):
  *     stepW = barW · (1 - overlap/100)               overlap<0 ⇒ bars separated
  *     bar i left = slotStart + clusterPad + i·stepW
+ *     — series run along the category axis' own direction, so on a reversed
+ *       axis (horizontal bars: categories bottom → top) series 0 is LAST in y.
  *
  *   stacked / percentStacked:
  *     one bar of width clusterW per category; series accumulate from the
@@ -57,7 +63,7 @@ export interface ComputeBarsInput {
   baseline: number
   /** % of slot taken by the inter-cluster gap. Default 150. */
   gapWidth?: number
-  /** % overlap between adjacent bars of one category. Default -27 (clustered). */
+  /** % overlap between adjacent bars of one category. Default 0 (clustered). */
   overlap?: number
   /** `'col'` = vertical bars (default), `'bar'` = horizontal. */
   barDir?: 'col' | 'bar'
@@ -94,21 +100,21 @@ export function computeBars(inp: ComputeBarsInput): BarRect[] {
   const catStart = horizontal ? plot.y : plot.x
   const slot = catSpan / n
   const slotIndex = (ci: number) => (inp.catReversed ? n - 1 - ci : ci)
-  const clusterW = slot / (1 + gapWidth / 100)
+  const ov = grouping === 'clustered' ? (inp.overlap ?? 0) : 100
+  const units = grouping === 'clustered' ? s + (s - 1) * (-ov / 100) || 1 : 1
+  const clusterW = (slot / (units + gapWidth / 100)) * units
   const clusterPad = (slot - clusterW) / 2
 
   const out: BarRect[] = []
 
   if (grouping === 'clustered') {
-    const ov = inp.overlap ?? -27
-    const denom = s + (s - 1) * (-ov / 100) || 1
-    const barW = clusterW / denom
+    const barW = clusterW / units
     const stepW = barW * (1 - ov / 100)
     for (let si = 0; si < s; si++) {
       for (let ci = 0; ci < n; ci++) {
         const v = values[si][ci]
         if (v == null || !Number.isFinite(v)) continue
-        const bStart = catStart + slotIndex(ci) * slot + clusterPad + si * stepW
+        const bStart = catStart + slotIndex(ci) * slot + clusterPad + (inp.catReversed ? s - 1 - si : si) * stepW
         const pv = valueAt(v)
         out.push(
           mkRect(horizontal, bStart, barW, Math.min(baseline, pv), Math.abs(pv - baseline), si, ci, v, v < 0),

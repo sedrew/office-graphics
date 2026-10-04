@@ -50,7 +50,7 @@ export interface NiceDomain {
 }
 
 /**
- * Expand `[lo, hi]` to a nice domain with roughly `targetTicks` major ticks.
+ * Expand `[lo, hi]` to a nice domain with at most `maxIntervals` major intervals.
  *
  * - `lo === hi` (flat series) → padded by ±10% (or ±1 at zero).
  * - `includeZero` (bar/area baselines) → the domain is stretched to contain 0.
@@ -58,7 +58,7 @@ export interface NiceDomain {
 export function niceDomain(
   lo: number,
   hi: number,
-  targetTicks = 6,
+  maxIntervals = 10,
   includeZero = false,
   headroom = true,
 ): NiceDomain {
@@ -73,31 +73,36 @@ export function niceDomain(
     lo -= pad
     hi += pad
   }
-  // Nice the STEP directly from range / targetTicks (Excel/d3 style) — nicing
-  // the whole range first, as before, overshot `max` badly (1124 → 1500 @ 500).
-  const step = niceStep((hi - lo) / Math.max(targetTicks, 1)) || 1
-  const EPS = step * 1e-9
-
-  if (!headroom) {
-    // pinned axes (e.g. percentStacked 0..100 %): plain round-out, no padding.
-    return { min: Math.floor(lo / step) * step, max: Math.ceil(hi / step) * step, step }
-  }
-
-  // Excel / PowerPoint automatic bounds (documented by Peltier Tech):
-  //   pad = (Ymax − Ymin) / 20
-  //   max = first major unit STRICTLY greater than Ymax + pad
-  //   min = 0  while Ymin ≤ 5/6·Ymax, else first major unit below Ymin − pad
   const pad = (hi - lo) / 20
-  let max = Math.floor((hi + pad) / step) * step
-  while (max <= hi + pad + EPS) max += step
-
-  let min: number
-  if (lo < 0) {
-    min = Math.floor((lo - pad) / step) * step
-  } else if (includeZero || lo <= (5 / 6) * hi + EPS) {
-    min = 0
-  } else {
-    min = Math.floor((lo - pad) / step) * step
+  const bounds = (step: number): NiceDomain => {
+    const EPS = step * 1e-9
+    if (!headroom) {
+      // pinned axes (e.g. percentStacked 0..100 %): plain round-out, no padding.
+      return { min: Math.floor(lo / step) * step, max: Math.ceil(hi / step) * step, step }
+    }
+    // Excel / PowerPoint automatic bounds (documented by Peltier Tech):
+    //   pad = (Ymax − Ymin) / 20
+    //   max = first major unit STRICTLY greater than Ymax + pad
+    //   min = 0  while Ymin ≤ 5/6·Ymax, else first major unit below Ymin − pad
+    let max = Math.floor((hi + pad) / step) * step
+    while (max <= hi + pad + EPS) max += step
+    let min: number
+    if (lo < 0) min = Math.floor((lo - pad) / step) * step
+    else if (includeZero || lo <= (5 / 6) * hi + EPS) min = 0
+    else min = Math.floor((lo - pad) / step) * step
+    return { min, max, step }
   }
-  return { min, max, step }
+
+  // Major unit: the SMALLEST of 1 / 2 / 5 × 10ᵏ whose resulting axis has at
+  // most `maxIntervals` intervals. Measured on PowerPoint 16.93 (chart ~430 pt
+  // tall, 12 pt labels): 63 → 0..70 / 10, 1850 → 0..2000 / 200,
+  // 1124 → 0..1200 / 200 — never more than 10 intervals.
+  const exp = Math.floor(Math.log10(hi - lo)) - 2
+  for (let k = exp; k < exp + 8; k++) {
+    for (const m of [1, 2, 5]) {
+      const d = bounds(m * Math.pow(10, k))
+      if ((d.max - d.min) / d.step <= maxIntervals + 1e-9) return d
+    }
+  }
+  return bounds(niceStep((hi - lo) / Math.max(maxIntervals, 1)) || 1)
 }
