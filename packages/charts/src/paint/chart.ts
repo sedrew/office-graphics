@@ -27,7 +27,10 @@ import {
   titleBand,
 } from './parts/axis.js'
 import { drawBars } from './marks/bar.js'
-import { drawBarLabels, type LabelPos } from './parts/data-labels.js'
+import { drawBarLabels, type LabelPos, type BarLabelBox } from './parts/data-labels.js'
+import type { BarRect } from 'core/geometry/band.js'
+import { makeFormatter } from '../format.js'
+import type { DataLabels } from '../spec.js'
 import { drawPie } from './marks/pie.js'
 import { drawLine, type MarkerStyle } from './marks/line.js'
 import { drawArea } from './marks/area.js'
@@ -458,8 +461,9 @@ function drawColBarPlot(
   const rects = drawBars(surface, {
     plot,
     values: rp.series.map((s) => s.values),
-    fills: rp.series.map((s) => s.fill),
+    fills: rp.series.map((s) => (s.noFill ? null : s.fill)),
     pointFills: rp.series.map((s) => s.pointFills),
+    outlines: rp.series.map((s) => s.line),
     grouping,
     barDir: 'col',
     gapWidth: b.gapWidth,
@@ -478,22 +482,19 @@ function drawColBarPlot(
       })),
     )
   }
-  const dl = b.dLbls
-  if (dl && (dl.showVal || dl.showPercent)) {
-    const labels = drawBarLabels(surface, {
+  {
+    const labels = drawSeriesBarLabels(surface, {
       plot,
       rects,
-      format: axis.format,
-      position: (dl.position as LabelPos) ?? (grouping === 'clustered' ? 'outEnd' : 'ctr'),
+      series: rp.series,
+      plotDl: b.dLbls,
+      axisFormat: axis.format,
+      grouping,
       barDir: 'col',
-      font: {
-        fontFamily: theme.fontFamily,
-        fontSize: dl.txPr?.fontSize ?? (theme.fontSize ?? DEFAULTS.labelFontSize),
-        color: dl.txPr?.color ?? theme.fontColor,
-      },
+      theme,
       measure,
     })
-    if (dump) {
+    if (dump && labels.length) {
       dump.labels = (dump.labels ?? []).concat(
         labels.map((l) => ({
           series: l.series,
@@ -523,7 +524,8 @@ function drawColLinePlot(
       plot,
       points: pts,
       color: s.color,
-      width: 2.25,
+      width: s.line?.width ?? 2.25,
+      dash: s.line?.dash,
       smooth: s.smooth ?? l.smooth,
       connectGaps: dispBlanksAs === 'span',
       marker: l.marker || s.marker ? resolveMarker(s, si, theme) : null,
@@ -554,6 +556,8 @@ function drawColAreaPlot(
       upper,
       lower: stackedMode ? prev : baseY,
       color: s.color,
+      // a gradient or an explicit alpha is used as is; a plain color keeps the default translucency
+      fill: s.ownFill && (s.fill.kind === 'linear' || s.fill.alpha != null) ? s.fill : undefined,
       smooth: false,
       alpha: stackedMode ? 1 : 0.75,
       lineWidth: 1.5,
@@ -612,8 +616,9 @@ function paintHBars(
     rects = drawBars(surface, {
       plot,
       values: model.series.map((s) => s.values),
-      fills: model.series.map((s) => s.fill),
+      fills: model.series.map((s) => (s.noFill ? null : s.fill)),
       pointFills: model.series.map((s) => s.pointFills),
+      outlines: model.series.map((s) => s.line),
       grouping,
       barDir: 'bar',
       gapWidth: bar.gapWidth,
@@ -634,21 +639,18 @@ function paintHBars(
     )
   }
 
-  const dl = bar.dLbls
-  if (dl && (dl.showVal || dl.showPercent)) {
+  if (bar.dLbls || model.series.some((s) => s.dLbls)) {
     let labels: ReturnType<typeof drawBarLabels> = []
     surface.layer('data-labels', () => {
-      labels = drawBarLabels(surface, {
+      labels = drawSeriesBarLabels(surface, {
         plot,
         rects,
-        format: value.format,
-        position: (dl.position as LabelPos) ?? (grouping === 'clustered' ? 'outEnd' : 'ctr'),
+        series: model.series,
+        plotDl: bar.dLbls,
+        axisFormat: value.format,
+        grouping,
         barDir: 'bar',
-        font: {
-          fontFamily: model.theme.fontFamily,
-          fontSize: dl.txPr?.fontSize ?? (model.theme.fontSize ?? DEFAULTS.labelFontSize),
-          color: dl.txPr?.color ?? model.theme.fontColor,
-        },
+        theme: model.theme,
         measure,
       })
     })
@@ -705,6 +707,52 @@ function paintRadar(model: ChartModel, surface: Surface, plot: Box, measure: Mea
       r.style,
     ),
   )
+}
+
+// ── bar data labels ────────────────────────────────────────
+
+/**
+ * Value labels for bar/column rects, series by series: a series' own `dLbls`
+ * overrides the plot's (`c:ser/c:dLbls` vs `c:barChart/c:dLbls`). `numFmt`
+ * on the labels wins over the value axis' format. Hidden points get none.
+ */
+function drawSeriesBarLabels(
+  surface: Surface,
+  inp: {
+    plot: Box
+    rects: BarRect[]
+    series: ResolvedSeries[]
+    plotDl: DataLabels | null
+    axisFormat: (v: number) => string
+    grouping: string
+    barDir: 'col' | 'bar'
+    theme: ChartTheme
+    measure: MeasureText
+  },
+): BarLabelBox[] {
+  const out: BarLabelBox[] = []
+  inp.series.forEach((s, si) => {
+    const dl = s.dLbls ?? inp.plotDl
+    if (!dl || !(dl.showVal || dl.showPercent)) return
+    out.push(
+      ...drawBarLabels(surface, {
+        plot: inp.plot,
+        rects: inp.rects.filter((r) => r.series === si && s.pointFills?.[r.category] !== null),
+        format: dl.numFmt ? makeFormatter(dl.numFmt) : inp.axisFormat,
+        position: (dl.position as LabelPos) ?? (inp.grouping === 'clustered' ? 'outEnd' : 'ctr'),
+        barDir: inp.barDir,
+        font: {
+          fontFamily: dl.txPr?.fontFamily ?? inp.theme.fontFamily,
+          fontSize: dl.txPr?.fontSize ?? (inp.theme.fontSize ?? DEFAULTS.labelFontSize),
+          bold: dl.txPr?.bold,
+          italic: dl.txPr?.italic,
+          color: dl.txPr?.color ?? inp.theme.fontColor,
+        },
+        measure: inp.measure,
+      }),
+    )
+  })
+  return out
 }
 
 // ── line/area helpers ──────────────────────────────────────

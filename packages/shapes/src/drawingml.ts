@@ -8,12 +8,16 @@
  * `outerShdw`). Units: pt for sizes, OOXML raw values for `av` (fractions
  * ×100000, angles in 60000ths of a degree) — `presetAdjToOoxml` from `core`.
  *
+ * Custom outlines carry only `M L C Z`: SVG arcs are converted to cubics
+ * (`arcsToCubics`), since DrawingML has no endpoint arc.
+ *
  * Geometry a preset can't carry exactly (a non-`round` rect-family
  * `cornerStyle`, `custom`, or `adj` on a preset without a known guide
  * mapping) is written as `custGeom` of the resolved outline.
  */
 import { presetAdjToOoxml } from 'core/shape/index.js'
 import { toD } from 'core/path/to-d.js'
+import { arcsToCubics } from 'core/path/ops.js'
 import type { Fill, ShapeSpec } from './spec.js'
 import { resolveGeometry } from './geometry.js'
 import { DEFAULT_FILL } from './render.js'
@@ -74,17 +78,17 @@ export function toDrawingML(spec: ShapeSpec): DrawingMLShape {
   const cs = spec.cornerStyle
   const presetCorners = !cs || cs === 'round' || (cs === 'snip' && spec.preset.startsWith('snip'))
   if (spec.custom) {
-    geometry = { custom: spec.custom.paths.map((p) => ({ d: toD(p.cmds), w: p.w, h: p.h })) }
+    geometry = { custom: spec.custom.paths.map((p) => ({ d: toD(arcsToCubics(p.cmds)), w: p.w, h: p.h })) }
   } else if (CORNER_PRESETS.has(spec.preset) && !presetCorners && cs !== 'sharp') {
     // smooth / squircle / scoop corners have no preset guide — the exact outline
-    geometry = { custom: [{ d: toD(resolveGeometry(spec).path), w: spec.w, h: spec.h }] }
+    geometry = { custom: [{ d: toD(arcsToCubics(resolveGeometry(spec).path)), w: spec.w, h: spec.h }] }
   } else if (cs === 'sharp' && CORNER_PRESETS.has(spec.preset)) {
     geometry = { preset: 'rect' }
   } else {
     const av = spec.adj?.length ? presetAdjToOoxml(spec.preset, spec.adj) : undefined
     geometry = spec.adj?.length && !av
       ? // adjusted, but no known guide mapping for this preset — keep the exact outline
-        { custom: [{ d: toD(resolveGeometry(spec).path), w: spec.w, h: spec.h }] }
+        { custom: [{ d: toD(arcsToCubics(resolveGeometry(spec).path)), w: spec.w, h: spec.h }] }
       : { preset: spec.preset, ...(av && Object.keys(av).length ? { av } : {}) }
   }
 

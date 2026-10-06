@@ -73,8 +73,20 @@ export interface DataLabels {
   txPr?: TextProps
 }
 
-/** v1 number-format enum. Full Excel format-code parsing is a later milestone. */
-export type NumFmt = 'general' | 'int' | 'float1' | 'float2' | 'percent' | 'thousands' | 'currency'
+/**
+ * v1 number-format enum (`percent` = Excel `0%`). Full Excel format-code
+ * parsing is a later milestone; until then a function is accepted as a custom
+ * formatter (not serializable — an in-process escape hatch).
+ */
+export type NumFmt =
+  | 'general'
+  | 'int'
+  | 'float1'
+  | 'float2'
+  | 'percent'
+  | 'thousands'
+  | 'currency'
+  | ((v: number) => string)
 
 // ── markers (c:marker) ─────────────────────────────────────
 
@@ -102,6 +114,11 @@ export interface Series {
   spPr?: ShapeProps
   /** `c:dPt` — per-point overrides. */
   dPt?: { idx: number; spPr?: ShapeProps; explosion?: number }[]
+  /**
+   * `c:ser/c:explosion` — pie/doughnut pull-out, % of the radius, for every
+   * point whose `dPt` has no `explosion` of its own.
+   */
+  explosion?: number
   dLbls?: DataLabels
   marker?: Marker
   smooth?: boolean
@@ -235,6 +252,8 @@ export interface Axis {
   minorUnit?: number
   /** `c:crossBetween` — `between` (bars) vs `midCat` (lines). Category axis only. */
   crossBetween?: 'between' | 'midCat'
+  /** `c:spPr` — the axis line (`line`; `'none'` hides it). `fill` is unused. */
+  spPr?: ShapeProps
 }
 
 // ── legend (c:legend) ──────────────────────────────────────

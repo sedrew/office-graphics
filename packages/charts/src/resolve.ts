@@ -31,12 +31,24 @@ export interface ResolvedSeries {
   color: string
   /** Resolved fill paint (solid or gradient) — same series, gradient-aware. Used by bar. */
   fill: Paint
+  /** `spPr.fill: 'none'` — the series' marks are not filled (a transparent bar). */
+  noFill?: boolean
+  /** The series sets its own `spPr.fill` (area: use `fill` as is instead of the default translucency). */
+  ownFill?: boolean
+  /** `spPr.line` — bar/slice outline or line stroke. `null` = `'none'`, undefined = default. */
+  line?: Stroke | null
+  /** Series-level `c:dLbls` (overrides the plot's). */
+  dLbls?: DataLabels
   values: (number | null)[]
   categories: (string | number)[]
   /** Per-point (`c:dPt`) fill overrides, indexed by category. Sparse. */
   pointColors?: (string | undefined)[]
-  /** Per-point (`c:dPt`) fill overrides, gradient-aware sibling of `pointColors`. Sparse. */
-  pointFills?: (Paint | undefined)[]
+  /** Per-point (`c:dPt`) fill overrides, gradient-aware sibling of `pointColors`.
+   *  Sparse; `null` = `fill: 'none'` (the point is not drawn). */
+  pointFills?: (Paint | null | undefined)[]
+  /** Per-point (`c:dPt`) outline overrides, indexed by category. Sparse;
+   *  `null` = `ln: 'none'` (no outline / pie separator). */
+  pointLines?: (Stroke | null | undefined)[]
   /** Per-series `c:smooth` override (line/area). */
   smooth?: boolean
   /** Per-series `c:marker` override (line/scatter). */
@@ -121,8 +133,10 @@ export interface ChartModel {
   pie: {
     holeSize: number
     firstSliceAng: number
-    /** Per-slice color, indexed by category. */
+    /** Per-slice color, indexed by category (`c:varyColors`; else the series color). */
     sliceColors: string[]
+    /** `c:varyColors` — false paints every slice with its ring's own (series) fill. */
+    varyColors: boolean
     /** Per-ring, per-slice pull-out fraction (0..1). `explodeByRing[ring][cat]`. */
     explodeByRing: number[][]
     dLbls: DataLabels | null
@@ -301,15 +315,9 @@ export function resolveChart(
           idx: s.idx ?? i,
           order: s.order ?? i,
           name: seriesName(s, i),
-          color:
-            s.spPr?.fill && s.spPr.fill !== 'none' && typeof s.spPr.fill === 'object'
-              ? resolveColor(theme, s.spPr.fill.color)
-              : fallback,
-          fill: resolveFill(s.spPr?.fill, fallback, theme),
+          ...seriesStyle(s, p.type, fallback, theme),
           values: s.val,
           categories: s.cat ?? cats,
-          pointColors: pointColors(s.dPt, theme),
-          pointFills: pointFills(s.dPt, theme),
           smooth: s.smooth,
           marker: s.marker,
         }
@@ -323,7 +331,7 @@ export function resolveChart(
           overlap:
             p.overlap ??
             (p.grouping === 'clustered' ? DEFAULTS.overlapClustered : DEFAULTS.overlapStacked),
-          dLbls: p.dLbls ?? p.series[0]?.dLbls ?? null,
+          dLbls: p.dLbls ?? null,
         }
       else if (p.type === 'line')
         rp.line = {
@@ -366,7 +374,7 @@ export function resolveChart(
       overlap:
         plot.overlap ??
         (plot.grouping === 'clustered' ? DEFAULTS.overlapClustered : DEFAULTS.overlapStacked),
-      dLbls: plot.dLbls ?? plot.series[0]?.dLbls ?? null,
+      dLbls: plot.dLbls ?? null,
     }
   }
 
@@ -422,9 +430,13 @@ export function resolveChart(
     pie = {
       holeSize: plot.type === 'doughnut' ? (plot.holeSize ?? DEFAULTS.holeSize) : 0,
       firstSliceAng: plot.firstSliceAng ?? 0,
-      sliceColors: categories.map((_, i) => seriesColor(theme, i)),
+      varyColors: plot.varyColors !== false,
+      sliceColors: categories.map((_, i) =>
+        plot.varyColors === false ? (series[series.length - 1]?.color ?? theme.palette[0]) : seriesColor(theme, i),
+      ),
       explodeByRing: rings.map((rs) =>
-        categories.map((_, i) => (rs.dPt?.find((d) => d.idx === i)?.explosion ?? 0) / 100),
+        // a point's own `dPt/c:explosion` wins; otherwise it inherits `c:ser/c:explosion`
+        categories.map((_, i) => (rs.dPt?.find((d) => d.idx === i)?.explosion ?? rs.explosion ?? 0) / 100),
       ),
       dLbls: plot.dLbls ?? rings[rings.length - 1]?.dLbls ?? null,
       centerText:
@@ -444,7 +456,11 @@ export function resolveChart(
     const marker: 'box' | 'line' = plotKind === 'line' || (plotKind === 'radar' && !filledRadar) ? 'line' : 'box'
     const entries: LegendEntry[] =
       plotKind === 'pie' || plotKind === 'doughnut'
-        ? categories.map((c, i) => ({ label: String(c), color: seriesColor(theme, i), marker: 'box' }))
+        ? categories.flatMap((c, i): LegendEntry[] => {
+            const outer = series[series.length - 1]
+            if (outer?.pointFills?.[i] === null) return []
+            return [{ label: String(c), color: outer?.pointColors?.[i] ?? pie!.sliceColors[i], marker: 'box' }]
+          })
         : plots.length > 1
           ? plots.flatMap((rp) =>
               rp.series.map((s) => ({
@@ -545,14 +561,23 @@ function resolveFill(
   return { kind: 'solid', color: fallbackColor }
 }
 
-/** Gradient-aware sibling of `pointColors` — per-point (`c:dPt`) fill overrides. */
-function pointFills(dPt: Series['dPt'], theme: ChartTheme): (Paint | undefined)[] | undefined {
+/** Gradient-aware sibling of `pointColors` — per-point (`c:dPt`) fill overrides; `'none'` → null. */
+function pointFills(dPt: Series['dPt'], theme: ChartTheme): (Paint | null | undefined)[] | undefined {
   if (!dPt || dPt.length === 0) return undefined
-  const out: (Paint | undefined)[] = []
+  const out: (Paint | null | undefined)[] = []
   for (const d of dPt) {
     const f = (d.spPr as ShapeProps | undefined)?.fill
-    if (f && f !== 'none' && typeof f === 'object') out[d.idx] = resolveFill(f, '#000000', theme)
+    if (f === 'none') out[d.idx] = null
+    else if (f && typeof f === 'object') out[d.idx] = resolveFill(f, '#000000', theme)
   }
+  return out
+}
+
+/** Per-point (`c:dPt`) outline overrides; `'none'` → null. */
+function pointLines(dPt: Series['dPt'], color: string, theme: ChartTheme): (Stroke | null | undefined)[] | undefined {
+  if (!dPt?.some((d) => (d.spPr as ShapeProps | undefined)?.line !== undefined)) return undefined
+  const out: (Stroke | null | undefined)[] = []
+  for (const d of dPt) out[d.idx] = resolveLine((d.spPr as ShapeProps | undefined)?.line, color, theme)
   return out
 }
 
@@ -573,17 +598,13 @@ function resolvePlot(
       first?.val.map((_, i) => i + 1) ??
       []
     const series = plot.series.map((s, i) => {
-      const fallback = resolveSeriesColor(s, i, theme)
       return {
         idx: s.idx ?? i,
         order: s.order ?? i,
         name: seriesName(s, i),
-        color: fallback,
-        fill: resolveFill(s.spPr?.fill, fallback, theme),
+        ...seriesStyle(s, plot.type, seriesColor(theme, i), theme),
         values: s.val,
         categories: s.cat ?? cats,
-        pointColors: pointColors(s.dPt, theme),
-        pointFills: pointFills(s.dPt, theme),
         smooth: s.smooth,
         marker: s.marker,
       }
@@ -600,12 +621,9 @@ function resolvePlot(
       idx: rs.idx ?? i,
       order: rs.order ?? i,
       name: seriesName(rs, i),
-      color: theme.palette[0],
-      fill: { kind: 'solid', color: theme.palette[0] },
+      ...seriesStyle(rs, plot.type, theme.palette[0], theme),
       values: rs.val,
       categories: rs.cat ?? cats,
-      pointColors: pointColors(rs.dPt, theme),
-      pointFills: pointFills(rs.dPt, theme),
     }))
     return { plotKind: plot.type, series, categories: cats }
   }
@@ -643,9 +661,43 @@ function seriesName(s: Series, i: number): string {
   return `Series ${i + 1}`
 }
 
-function resolveSeriesColor(s: Series, i: number, theme: ChartTheme): string {
-  if (s.spPr?.fill && s.spPr.fill !== 'none' && typeof s.spPr.fill === 'object') {
-    return resolveColor(theme, s.spPr.fill.color)
+/**
+ * A series' own styling: fill (+ `'none'`), outline / line stroke, per-point
+ * overrides and series-level labels. `color` is the flat swatch color — the
+ * fill's, or for a line series the line's.
+ */
+function seriesStyle(
+  s: Series,
+  type: Plot['type'],
+  fallback: string,
+  theme: ChartTheme,
+): Pick<ResolvedSeries, 'color' | 'fill' | 'noFill' | 'ownFill' | 'line' | 'dLbls' | 'pointColors' | 'pointFills' | 'pointLines'> {
+  const f = s.spPr?.fill
+  const fillColor = f && f !== 'none' && typeof f === 'object' ? resolveColor(theme, f.color) : undefined
+  const l = s.spPr?.line
+  const lineColor = l && l !== 'none' && l.color ? resolveColor(theme, l.color) : undefined
+  const color = (type === 'line' || type === 'radar' ? (lineColor ?? fillColor) : fillColor) ?? fallback
+  return {
+    color,
+    fill: resolveFill(f, color, theme),
+    noFill: f === 'none' || undefined,
+    ownFill: (f !== undefined && f !== 'none') || undefined,
+    line: resolveLine(l, color, theme),
+    dLbls: s.dLbls,
+    pointColors: pointColors(s.dPt, theme),
+    pointFills: pointFills(s.dPt, theme),
+    pointLines: pointLines(s.dPt, color, theme),
   }
-  return seriesColor(theme, i)
+}
+
+/** `spPr.line` → `Stroke`; `'none'` → null; absent → undefined (painter default). */
+function resolveLine(l: ShapeProps['line'], color: string, theme: ChartTheme): Stroke | null | undefined {
+  if (l === 'none') return null
+  if (!l) return undefined
+  return {
+    paint: { kind: 'solid', color: l.color ? resolveColor(theme, l.color) : color },
+    width: l.width ?? 0.75,
+    dash: l.dash,
+    cap: l.cap,
+  }
 }

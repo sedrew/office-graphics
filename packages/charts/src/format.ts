@@ -36,7 +36,13 @@ function general(v: number): string {
   return s.includes('.') ? s.replace('.', DECIMAL) : s
 }
 
+/** Excel rounding: half away from zero. */
+function roundExcel(v: number): number {
+  return Math.sign(v) * Math.round(Math.abs(v))
+}
+
 export function makeFormatter(fmt: NumFmt = 'general'): (v: number) => string {
+  if (typeof fmt === 'function') return fmt
   switch (fmt) {
     case 'int':
       return (v) => group(Math.round(v).toString())
@@ -45,10 +51,9 @@ export function makeFormatter(fmt: NumFmt = 'general'): (v: number) => string {
     case 'float2':
       return (v) => fixed(v, 2, true)
     case 'percent':
-      return (v) => {
-        const p = v * 100
-        return (Number.isInteger(p) ? String(p) : general(p)) + '%'
-      }
+      // Excel `0%`: whole percent. `toPrecision(12)` first so 0.29·100 =
+      // 28.999… rounds as 29.
+      return (v) => roundExcel(Number((v * 100).toPrecision(12))) + '%'
     case 'thousands':
       return (v) => group(Math.round(v).toString())
     case 'currency':

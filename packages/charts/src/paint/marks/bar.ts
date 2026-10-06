@@ -15,10 +15,10 @@ export interface BarMarksInput {
   plot: Box
   /** `values[series][category]`. */
   values: (number | null)[][]
-  /** Per-series fill (solid or gradient). */
-  fills: Paint[]
-  /** Per-series sparse per-category fill overrides. */
-  pointFills?: ((Paint | undefined)[] | undefined)[]
+  /** Per-series fill (solid or gradient); `null` = no fill (`spPr.fill: 'none'`). */
+  fills: (Paint | null)[]
+  /** Per-series sparse per-category fill overrides; `null` = this bar is not drawn. */
+  pointFills?: ((Paint | null | undefined)[] | undefined)[]
   grouping: BarGrouping
   barDir: 'col' | 'bar'
   catReversed?: boolean
@@ -30,6 +30,8 @@ export interface BarMarksInput {
   baseline: number
   /** Optional per-bar outline (PowerPoint often uses a thin light one). */
   outline?: Stroke | null
+  /** Per-series outline (`spPr.line`), overriding `outline`; `null` = none. */
+  outlines?: (Stroke | null | undefined)[]
   /** Tag each bar with debug meta (`id`/`data-*`). */
   annotate?: boolean
 }
@@ -57,16 +59,20 @@ export function drawBars(surface: Surface, inp: BarMarksInput): BarRect[] {
   surface.clipRect(inp.plot, () => {
     for (const r of paintOrder) {
       if (r.w <= 0.01 || r.h <= 0.01) continue
-      const fill: Paint =
-        inp.pointFills?.[r.series]?.[r.category] ??
-        inp.fills[r.series] ??
-        { kind: 'solid', color: '#4472C4' }
-      const sw = inp.outline?.width ?? 0
+      const point = inp.pointFills?.[r.series]?.[r.category]
+      if (point === null) continue
+      const series = inp.fills[r.series]
+      const fill: Paint | undefined =
+        point ?? (series === null ? undefined : (series ?? { kind: 'solid', color: '#4472C4' }))
+      const own = inp.outlines?.[r.series]
+      const outline = own === undefined ? inp.outline : own
+      if (!fill && !outline) continue
+      const sw = outline?.width ?? 0
       surface.rect(
         sw > 0
           ? { x: crisp(r.x, sw), y: crisp(r.y, sw), w: r.w, h: r.h }
           : { x: r.x, y: r.y, w: r.w, h: r.h },
-        { fill, stroke: inp.outline ?? undefined },
+        { fill, stroke: outline ?? undefined },
         inp.annotate
           ? { role: 'bar', series: r.series, category: r.category, calc: { value: r.value } }
           : undefined,

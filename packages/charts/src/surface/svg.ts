@@ -85,7 +85,7 @@ export class SvgSurface implements Surface {
     if (!id) {
       id = `g${this.idc++}`
       this.gradIds.set(key, id)
-      const rad = ((p.angle - 90) * Math.PI) / 180
+      const rad = (p.angle * Math.PI) / 180
       const dx = Math.cos(rad)
       const dy = Math.sin(rad)
       const x1 = num(50 - dx * 50)

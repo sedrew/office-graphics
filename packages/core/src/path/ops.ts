@@ -4,7 +4,7 @@
 import type { PathCmd, Pt, Box } from '../geometry/types.js'
 import { applyToPath, type Mat2D } from '../math/mat.js'
 import { endpointToCenter, ellipsePoint } from '../math/arc.js'
-import { cubicBBox, flattenCubic, type Cubic } from '../math/bezier.js'
+import { cubicBBox, flattenCubic, arcToCubics, type Cubic } from '../math/bezier.js'
 
 /** Re-map every coordinate through an affine matrix (see `math/mat.applyToPath`). */
 export const transformPath = (m: Mat2D, cmds: readonly PathCmd[]): PathCmd[] => applyToPath(m, cmds)
@@ -280,4 +280,37 @@ export function simplifyPolyline(pts: readonly Pt[], tol = 1): Pt[] {
     }
   }
   return pts.filter((_, i) => keep[i])
+}
+
+/**
+ * Replace every elliptical arc `A` with cubic `C`s (≤90° each, `arcToCubics`).
+ * For writers whose path vocabulary has no SVG-style endpoint arc — DrawingML
+ * `a:arcTo` is centre/angle based — so the outline stays curved, not flattened.
+ */
+export function arcsToCubics(cmds: readonly PathCmd[]): PathCmd[] {
+  const out: PathCmd[] = []
+  let pen: Pt = { x: 0, y: 0 }
+  let start: Pt = pen
+  for (const c of cmds) {
+    if (c[0] === 'A') {
+      const [, rx, ry, rot, large, sweep, x, y] = c
+      if (!rx || !ry) out.push(['L', x, y])
+      else {
+        const ca = endpointToCenter({ x1: pen.x, y1: pen.y, x2: x, y2: y, rx, ry, phi: (rot * Math.PI) / 180, largeArc: large, sweep })
+        for (const b of arcToCubics(ca)) out.push(['C', b.p1.x, b.p1.y, b.p2.x, b.p2.y, b.p3.x, b.p3.y])
+        // land exactly on the endpoint (no rounding drift between cubics)
+        const last = out[out.length - 1] as ['C', number, number, number, number, number, number]
+        last[5] = x
+        last[6] = y
+      }
+      pen = { x, y }
+      continue
+    }
+    out.push([...c] as PathCmd)
+    if (c[0] === 'M') pen = start = { x: c[1], y: c[2] }
+    else if (c[0] === 'L') pen = { x: c[1], y: c[2] }
+    else if (c[0] === 'C') pen = { x: c[5], y: c[6] }
+    else pen = start
+  }
+  return out
 }

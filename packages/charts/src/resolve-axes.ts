@@ -12,6 +12,7 @@
 import type { Axis as SpecAxis, Line, NumFmt, Plot, TextProps, TickMark } from './spec.js'
 import { DEFAULTS } from './spec.js'
 import type { ChartTheme } from './theme.js'
+import { resolveColor } from './theme.js'
 import type { Stroke, TextRunLike } from './surface/types.js'
 import { valueExtent, flatExtent, type Grouping } from 'core/geometry/domain.js'
 import { niceDomain } from 'core/geometry/nice.js'
@@ -76,8 +77,15 @@ function gridStroke(g: Line | false | undefined, on: boolean, color: string): St
   return { paint: { kind: 'solid', color: l.color ?? color }, width: l.width ?? 0.75, dash: l.dash }
 }
 
-function axisStroke(del: boolean | undefined, color: string): Stroke | null {
-  return del ? null : { paint: { kind: 'solid', color }, width: 1 }
+/** Axis line: none when `c:delete`d or `spPr.line: 'none'`, else `spPr.line` over the theme color. */
+function axisStroke(s: SpecAxis, theme: ChartTheme): Stroke | null {
+  const l = s.spPr?.line
+  if (s.delete || l === 'none') return null
+  return {
+    paint: { kind: 'solid', color: resolveColor(theme, l?.color ?? theme.axisColor) },
+    width: l?.width ?? 1,
+    dash: l?.dash,
+  }
 }
 
 /** Tick-label font from `axis.txPr`, falling back to theme + `axisFontSize`. */
@@ -159,13 +167,13 @@ export function buildValueAxis(
     ticks,
     minorTicks,
     format: makeFormatter(numFmt),
-    axisLine: axisStroke(s.delete, theme.axisColor),
+    axisLine: axisStroke(s, theme),
     majorGrid: gridStroke(s.majorGridlines, opts.majorGridDefault ?? true, theme.gridColor),
     minorGrid: gridStroke(s.minorGridlines, false, theme.gridColor),
-    majorTickMark: s.majorTickMark ?? 'out',
-    minorTickMark: s.minorTickMark ?? 'none',
-    labelPos: s.tickLblPos ?? 'nextTo',
-    title: s.title
+    majorTickMark: s.delete ? 'none' : (s.majorTickMark ?? 'out'),
+    minorTickMark: s.delete ? 'none' : (s.minorTickMark ?? 'none'),
+    labelPos: s.delete ? 'none' : (s.tickLblPos ?? 'nextTo'),
+    title: s.title && !s.delete
       ? { runs: runsFrom(s.title.text, s.title.txPr, theme, { fontSize: DEFAULTS.axisTitleFontSize }) }
       : null,
     tickLabel: tickLabelFont(s.txPr, theme),
@@ -240,11 +248,11 @@ export function resolveAxes(
     vertical: valueHorizontal,
     categories,
     format: (v) => String(v),
-    axisLine: axisStroke(catSpec.delete, theme.axisColor),
+    axisLine: axisStroke(catSpec, theme),
     majorGrid: gridStroke(catSpec.majorGridlines, false, theme.gridColor),
-    majorTickMark: catSpec.majorTickMark ?? 'out',
-    labelPos: catSpec.tickLblPos ?? 'nextTo',
-    title: catSpec.title
+    majorTickMark: catSpec.delete ? 'none' : (catSpec.majorTickMark ?? 'out'),
+    labelPos: catSpec.delete ? 'none' : (catSpec.tickLblPos ?? 'nextTo'),
+    title: catSpec.title && !catSpec.delete
       ? { runs: runsFrom(catSpec.title.text, catSpec.title.txPr, theme, { fontSize: DEFAULTS.axisTitleFontSize }) }
       : null,
     tickLabel: tickLabelFont(catSpec.txPr, theme),
@@ -252,7 +260,7 @@ export function resolveAxes(
     // boundaries; bars AND lines sit mid-band (measured on PowerPoint 16.93)
     crossBetween: catSpec.crossBetween ?? (plot.type === 'area' ? 'midCat' : 'between'),
     reversed: valueHorizontal
-      ? catSpec.scaling?.orientation !== 'minMax'
+      ? catSpec.scaling?.orientation !== 'maxMin'
       : catSpec.scaling?.orientation === 'maxMin',
   }
 

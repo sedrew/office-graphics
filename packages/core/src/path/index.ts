@@ -31,4 +31,5 @@ export {
   pointAtLength,
   simplifyPolyline,
   simplifyPath,
+  arcsToCubics,
 } from './ops.js'

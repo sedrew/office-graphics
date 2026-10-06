@@ -11,7 +11,7 @@ import type { Box } from 'core/geometry/types.js'
 import { pieSlices, type PieSlice } from 'core/geometry/arc.js'
 import { makeFormatter } from '../../format.js'
 import type { MeasureText, MeasuredText } from '../../measure/text.js'
-import type { Stroke, Surface, TextRunLike } from '../../surface/types.js'
+import type { Paint, Stroke, Surface, TextRunLike } from '../../surface/types.js'
 import type { ChartModel } from '../../resolve.js'
 import { DEFAULTS } from '../../spec.js'
 
@@ -30,8 +30,10 @@ export function drawPie(model: ChartModel, surface: Surface, plot: Box, measure:
   const showLabels =
     !!labels && !!(labels.showVal || labels.showPercent || labels.showCatName || labels.showSerName)
   const labelFont: Omit<TextRunLike, 'text'> = {
-    fontFamily: model.theme.fontFamily,
+    fontFamily: labels?.txPr?.fontFamily ?? model.theme.fontFamily,
     fontSize: labels?.txPr?.fontSize ?? (model.theme.fontSize ?? DEFAULTS.labelFontSize),
+    bold: labels?.txPr?.bold,
+    italic: labels?.txPr?.italic,
     color: labels?.txPr?.color ?? model.theme.fontColor,
   }
   const fmt = makeFormatter(labels?.numFmt)
@@ -46,7 +48,8 @@ export function drawPie(model: ChartModel, surface: Surface, plot: Box, measure:
     return parts.join(sep)
   }
   const measuredLabels = outerVals.map((v, i) => {
-    const t = labelText(i, v)
+    // a hidden slice (`dPt` fill 'none' — the gauge remainder) gets no label
+    const t = outer.pointFills?.[i] === null ? '' : labelText(i, v)
     return t ? measure([{ text: t, ...labelFont }]) : null
   })
   const maxLabelW = measuredLabels.reduce((m, x) => Math.max(m, x?.w ?? 0), 0)
@@ -80,9 +83,22 @@ export function drawPie(model: ChartModel, surface: Surface, plot: Box, measure:
       startAngle: pie.firstSliceAng,
       explode: pie.explodeByRing[ri],
     })
+    // slice outline: the series' `spPr.line` (`'none'` → no separator), else a thin white one
+    const stroke = ring.line === null ? undefined : (ring.line ?? SEPARATOR)
     for (const sl of slices) {
-      const color = ring.pointColors?.[sl.index] ?? pie.sliceColors[sl.index] ?? '#4472C4'
-      surface.path(sl.path, { fill: { kind: 'solid', color }, stroke: SEPARATOR })
+      const point = ring.pointFills?.[sl.index]
+      if (point === null) continue // `fill: 'none'` — leave the slice empty
+      const fill: Paint =
+        point ?? (pie.varyColors ? { kind: 'solid', color: pie.sliceColors[sl.index] ?? '#4472C4' } : ring.fill)
+      // A gradient spans the slice's own AXIS-ALIGNED bounding box (SVG
+      // objectBoundingBox) and is NOT turned with the slice: PowerPoint 16.x
+      // ignores `a:gradFill/@rotWithShape` on chart points (its PDF export
+      // shades each slice with `Coords` = that slice's bbox, `rotWithShape` 0
+      // and 1 identical). A thin wedge spans its bbox corner to corner, so a
+      // 270° gauge needle still runs white (centre) → navy (tip) at any angle.
+      // a point's own `dPt/spPr/a:ln` wins over the series outline
+      const own = ring.pointLines?.[sl.index]
+      surface.path(sl.path, { fill, stroke: own === null ? undefined : (own ?? stroke) })
     }
 
     // labels only on the outermost ring

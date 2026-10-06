@@ -22,6 +22,8 @@ export interface LineMarkInput {
   points: (Pt | null)[]
   color: string
   width: number
+  /** Dash pattern, pt. Omitted = solid. */
+  dash?: number[]
   smooth: boolean
   connectGaps: boolean
   marker: MarkerStyle | null
@@ -92,6 +94,7 @@ export function drawLine(surface: Surface, inp: LineMarkInput): void {
   const stroke: Stroke = {
     paint: { kind: 'solid', color: inp.color },
     width: inp.width,
+    dash: inp.dash,
     cap: 'round',
     join: 'round',
   }

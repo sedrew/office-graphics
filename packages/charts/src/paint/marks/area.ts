@@ -8,7 +8,7 @@
  */
 import type { Box, Pt } from 'core/geometry/types.js'
 import { areaPath, linePath, smoothPath } from 'core/geometry/spline.js'
-import type { Surface } from '../../surface/types.js'
+import type { Paint, Surface } from '../../surface/types.js'
 
 export interface AreaMarkInput {
   plot: Box
@@ -20,6 +20,8 @@ export interface AreaMarkInput {
   smooth: boolean
   /** Fill alpha; standard ≈ 0.75, stacked = 1. */
   alpha: number
+  /** Explicit fill (the series' own `spPr.fill`), replacing `color` + `alpha`. */
+  fill?: Paint
   lineWidth: number
 }
 
@@ -35,7 +37,7 @@ export function drawArea(surface: Surface, inp: AreaMarkInput): void {
 
   surface.clipRect(inp.plot, () => {
     surface.path(areaPath(inp.upper, lower, inp.smooth), {
-      fill: { kind: 'solid', color: inp.color, alpha: inp.alpha },
+      fill: inp.fill ?? { kind: 'solid', color: inp.color, alpha: inp.alpha },
     })
     if (inp.lineWidth > 0) {
       surface.path(inp.smooth ? smoothPath(inp.upper) : linePath(inp.upper), {
