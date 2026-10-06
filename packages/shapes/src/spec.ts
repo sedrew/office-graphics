@@ -8,6 +8,7 @@
  */
 import type { PresetName } from 'core/shape/index.js'
 import type { Effect } from 'core/effect/index.js'
+import type { PathCmd } from 'core/geometry/types.js'
 
 export type { PresetName }
 export type { Effect }
@@ -66,4 +67,18 @@ export interface ShapeSpec {
   effects?: Effect[]
   /** Rotation about the shape centre, degrees clockwise. */
   rotation?: number
+  /** Mirror about the vertical / horizontal centre line (DrawingML `xfrm/@flipH|@flipV`). */
+  flipH?: boolean
+  flipV?: boolean
+  /**
+   * Custom geometry (DrawingML `a:custGeom`) — replaces `preset` (kept only as
+   * a nominal name). Each path lives in its own `w × h` space and is stretched
+   * to the shape's box, as in a `custGeom` path list. For outlines that are not
+   * in the preset catalogue; the named ones live in `catalog.ts`.
+   */
+  custom?: CustomGeometry
+}
+
+export interface CustomGeometry {
+  paths: { cmds: PathCmd[]; w: number; h: number }[]
 }

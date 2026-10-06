@@ -21,6 +21,7 @@ export type {
   LinearGradientFill,
   Stroke,
   Effect,
+  CustomGeometry,
 } from './spec.js'
 
 export {
@@ -31,6 +32,14 @@ export {
 } from './geometry.js'
 
 export { renderShapeSVG, DEFAULT_FILL, type RenderOpts, type RenderResult } from './render.js'
+export {
+  toDrawingML,
+  type DrawingMLShape,
+  type DrawingMLGeometry,
+  type DrawingMLFill,
+  type DrawingMLLine,
+  type DrawingMLShadow,
+} from './drawingml.js'
 export { buildFilter, type FilterResult } from './effect-svg.js'
 
 export {
@@ -50,7 +59,8 @@ export {
 // Re-export the low-level preset table so callers can reach presets the
 // friendly builders don't cover yet, plus the shared `PathCmd[] → d`
 // serialiser (`toD`).
-export { resolvePreset, PRESET_NAMES } from 'core/shape/index.js'
+export { resolvePreset, presetAdjToOoxml, PRESET_NAMES } from 'core/shape/index.js'
+export { fromD } from 'core/path/index.js'
 export { toD } from 'core/path/to-d.js'
 // Shape IR → render targets (independent — importing one doesn't pull the other)
 export { shapeToD, shapeToSvgPath } from './render/svg.js'

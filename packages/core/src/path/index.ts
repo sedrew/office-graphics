@@ -20,6 +20,7 @@
 export type { PathCmd, Pt, Box } from './types.js'
 export { PathBuilder, path } from './builder.js'
 export { toD, num } from './to-d.js'
+export { fromD } from './from-d.js'
 export {
   transformPath,
   flattenPath,

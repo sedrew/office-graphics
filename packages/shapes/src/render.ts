@@ -125,9 +125,14 @@ export function renderShapeSVG(spec: ShapeSpec, opts: RenderOpts = {}): RenderRe
   const fillRule = spec.fillRule && spec.fillRule !== 'nonzero' ? ` fill-rule="${spec.fillRule}"` : ''
   const stroke = strokeAttrs(spec.stroke)
 
-  const rot =
-    spec.rotation != null && spec.rotation % 360 !== 0
-      ? ` transform="rotate(${spec.rotation} ${numAttr(spec.w / 2)} ${numAttr(spec.h / 2)})"`
+  const turned = spec.rotation != null && spec.rotation % 360 !== 0
+  const cx = numAttr(spec.w / 2)
+  const cy = numAttr(spec.h / 2)
+  const flipped = spec.flipH || spec.flipV
+  const rot = flipped
+    ? ` transform="translate(${cx} ${cy})${turned ? ` rotate(${spec.rotation})` : ''} scale(${spec.flipH ? -1 : 1} ${spec.flipV ? -1 : 1}) translate(-${cx} -${cy})"`
+    : turned
+      ? ` transform="rotate(${spec.rotation} ${cx} ${cy})"`
       : ''
   const filterAttr = filter ? ` filter="url(#${filter.id})"` : ''
 

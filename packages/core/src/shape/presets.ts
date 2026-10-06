@@ -2998,21 +2998,67 @@ const DEF_ADJ_KIND: Partial<Record<PresetName, ('frac' | 'minus1' | 'half')[]>> 
 /** DrawingML path fill mode → `shades[].k` lightness multiplier. */
 const SHADE_K = { lighten: 1.4, lightenLess: 1.2, darken: 0.6, darkenLess: 0.8 } as const
 
-function fromDef(name: PresetName, inp: PresetInput): RawShape {
-  const def = PRESET_DEFS[name]
+/**
+ * Public `adj[]` (0..1 fractions; degrees for polar-handle slots) → the
+ * preset's DrawingML adjust guides by name, in raw OOXML units (fractions
+ * ×100000, angles in 60000ths of a degree) — what `a:avLst/a:gd` stores.
+ * Only the slots given in `adj` are returned; the rest keep their defaults.
+ * `undefined` for a name without a DrawingML definition.
+ */
+export function presetAdjToOoxml(name: string, adj: readonly (number | null | undefined)[] | undefined): Record<string, number> | undefined {
+  const raw = adjToGuides(name, adj)
+  return raw && Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, Math.round(v)]))
+}
+
+/**
+ * Hand-built presets (no entry in `PRESET_DEFS`) whose public `adj[]` is the
+ * DrawingML guide itself as a 0..1 fraction (of the short side): the rect
+ * family's corner guides, in `a:avLst` order.
+ */
+const HAND_BUILT_GUIDES: Record<string, string[]> = {
+  roundRect: ['adj'],
+  round1Rect: ['adj'],
+  round2SameRect: ['adj1', 'adj2'],
+  round2DiagRect: ['adj1', 'adj2'],
+  snipRect: ['adj'],
+  snip1Rect: ['adj'],
+  snip2SameRect: ['adj1', 'adj2'],
+  snip2DiagRect: ['adj1', 'adj2'],
+  snipRoundRect: ['adj1', 'adj2'],
+}
+
+/** `presetAdjToOoxml` without the integer rounding — what the evaluator itself consumes. */
+function adjToGuides(name: string, adj: readonly (number | null | undefined)[] | undefined): Record<string, number> | undefined {
+  const def = (PRESET_DEFS as Record<string, (typeof PRESET_DEFS)[PresetName] | undefined>)[name]
+  if (!def) {
+    const names = HAND_BUILT_GUIDES[name]
+    if (!names) return undefined
+    const out: Record<string, number> = {}
+    names.forEach((g, k) => {
+      const v = adj?.[k]
+      if (v != null && !Number.isNaN(v)) out[g] = v * 100000
+    })
+    return out
+  }
   // adj slots driven by a polar handle's angle are given in DEGREES (DrawingML
   // sense: +x origin, clockwise); every other slot is a 0..1 fraction
   const angular = new Set(def.ah.map((a) => (a.kind === 'polar' ? a.gdRefAng : undefined)))
-  const adj: Record<string, number> = {}
+  const out: Record<string, number> = {}
   def.av.forEach((g, k) => {
-    const v = inp.adj?.[k]
+    const v = adj?.[k]
     if (v == null || Number.isNaN(v)) return
-    if (angular.has(g.name)) adj[g.name] = v * 60000
+    if (angular.has(g.name)) out[g.name] = v * 60000
     else {
-      const kind = DEF_ADJ_KIND[name]?.[k]
-      adj[g.name] = (kind === 'minus1' ? v - 1 : kind === 'half' ? v / 2 : v) * 100000
+      const kind = DEF_ADJ_KIND[name as PresetName]?.[k]
+      out[g.name] = (kind === 'minus1' ? v - 1 : kind === 'half' ? v / 2 : v) * 100000
     }
   })
+  return out
+}
+
+function fromDef(name: PresetName, inp: PresetInput): RawShape {
+  const def = PRESET_DEFS[name]
+  const adj = adjToGuides(name, inp.adj) ?? {}
   const ev = evalPresetDef(def, { w: inp.w, h: inp.h, adj })
   const norm = ev.paths.filter((p) => p.fill === 'norm')
   const details = ev.paths.filter((p) => p.fill === 'none').flatMap((p) => p.path)

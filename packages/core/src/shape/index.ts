@@ -44,6 +44,7 @@ export { annularSector, polar } from './annular.js'
 export type { AnnularSectorInput } from './annular.js'
 export {
   resolvePreset,
+  presetAdjToOoxml,
   presetVisualBox,
   PRESET_NAMES,
   type PresetName,

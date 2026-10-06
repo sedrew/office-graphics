@@ -9,6 +9,7 @@ import { resolvePreset, type ResolvedShape } from 'core/shape/index.js'
 import type { CornerProfile } from 'core/shape/index.js'
 import type { PathCmd, Box } from 'core/geometry/types.js'
 import { resolveEffects, type ResolvedEffects } from 'core/effect/index.js'
+import { transformPath } from 'core/path/index.js'
 import type { CornerStyle, ShapeSpec } from './spec.js'
 
 const PROFILE: Record<CornerStyle, CornerProfile> = {
@@ -30,6 +31,7 @@ export interface ShapeGeometry extends ResolvedShape {
 }
 
 export function resolveGeometry(spec: ShapeSpec): ShapeGeometry {
+  if (spec.custom) return { ...customGeometry(spec), effects: resolveEffects(spec.effects ?? []) }
   const cs = spec.cornerStyle
   const corner = cs
     ? {
@@ -42,6 +44,14 @@ export function resolveGeometry(spec: ShapeSpec): ShapeGeometry {
 
   const shape = resolvePreset(spec.preset, { w: spec.w, h: spec.h, adj, corner })
   return { ...shape, effects: resolveEffects(spec.effects ?? []) }
+}
+
+/** `custGeom` → one path in shape units: every path list entry stretched from its own `w × h` to the box. */
+function customGeometry(spec: ShapeSpec): ResolvedShape {
+  const path = spec.custom!.paths.flatMap((p) =>
+    transformPath([spec.w / (p.w || 1), 0, 0, spec.h / (p.h || 1), 0, 0], p.cmds),
+  )
+  return { path, textRect: { x: 0, y: 0, w: spec.w, h: spec.h }, width: spec.w, height: spec.h } as ResolvedShape
 }
 
 export const toPath = (spec: ShapeSpec): PathCmd[] => resolveGeometry(spec).path
