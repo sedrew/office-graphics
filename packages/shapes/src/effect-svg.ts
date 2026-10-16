@@ -28,17 +28,27 @@ function outerShadow(s: ResolvedShadow): { prim: string; pad: number } {
   }
 }
 
+/**
+ * Inner shadow: the inverted alpha, blurred and offset, flooded, cut to the
+ * shape — then merged OVER the shape (the previous primitive's result, i.e.
+ * the source or an earlier shadow), not instead of it.
+ */
 function innerShadow(s: ResolvedShadow, i: number): { prim: string; pad: number } {
   const r = `is${i}`
   return {
     prim:
+      // an `in`-less merge node is the previous primitive's result (SourceGraphic first)
+      `<feMerge result="${r}p"><feMergeNode/></feMerge>` +
       `<feComponentTransfer in="SourceAlpha" result="${r}a"><feFuncA type="table" tableValues="1 0"/></feComponentTransfer>` +
       `<feGaussianBlur in="${r}a" stdDeviation="${n(s.stdDev)}" result="${r}b"/>` +
       `<feOffset in="${r}b" dx="${n(s.dx)}" dy="${n(s.dy)}" result="${r}c"/>` +
       `<feFlood flood-color="${esc(s.color)}" flood-opacity="${n(s.alpha)}" result="${r}d"/>` +
       `<feComposite in="${r}d" in2="${r}c" operator="in" result="${r}e"/>` +
-      `<feComposite in="${r}e" in2="SourceGraphic" operator="in"/>`,
-    pad: 0,
+      `<feComposite in="${r}e" in2="SourceGraphic" operator="in" result="${r}f"/>` +
+      `<feMerge><feMergeNode in="${r}p"/><feMergeNode in="${r}f"/></feMerge>`,
+    // the inverted alpha is the OUTSIDE of the shape — the filter region must
+    // reach past the offset + blur, or only a thin ring outside gets blurred in
+    pad: Math.hypot(s.dx, s.dy) + 3 * s.stdDev,
   }
 }
 
@@ -67,7 +77,9 @@ export function buildFilter(fx: ResolvedEffects, _bbox: Box, idBase: string): Fi
   const id = `${idBase}-fx`
   const p = Math.ceil(pad) + 2
   const markup =
-    `<filter id="${id}" filterUnits="userSpaceOnUse" ` +
+    // sRGB like CSS shadows and PowerPoint: the linearRGB default renders a
+    // translucent shadow visibly lighter than the same shadow anywhere else
+    `<filter id="${id}" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB" ` +
     `x="${n(_bbox.x - p)}" y="${n(_bbox.y - p)}" ` +
     `width="${n(_bbox.w + 2 * p)}" height="${n(_bbox.h + 2 * p)}">${prims.join('')}</filter>`
   return { id, markup, pad: p }
