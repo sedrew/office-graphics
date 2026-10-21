@@ -16,7 +16,7 @@ import { emitRoundedRectPath, uniformCorners, type CornerSpec, type Corners4 } f
 import { annularSector, polar } from './annular.js'
 import type { Shape } from './ir.js'
 import { shapeToPath } from './render/path.js'
-import { evalPresetDef } from './preset-def.js'
+import { evalPresetDef, presetDefDefaults } from './preset-def.js'
 import { PRESET_DEFS } from './preset-defs-data.js'
 
 export interface PresetInput {
@@ -2988,8 +2988,34 @@ export const DEF_DRIVEN: ReadonlySet<PresetName> = new Set<PresetName>([
   'flowChartManualInput',
 ])
 
+/**
+ * How a public `adj[]` slot maps onto its DrawingML guide (verified against
+ * PowerPoint by the parity corpus, `shapes/tests/powerpoint/reference.py`):
+ * - `frac`   the guide fraction itself (×100000)
+ * - `ang`    degrees, 0 = 12 o'clock, clockwise → 60000ths from 3 o'clock
+ * - `half`   star inner / outer radius ratio; the guide stores half of it
+ * - `hole`   donut hole radius / outer radius → ring thickness (1 − v) / 2
+ * - `minus1` teardrop tip 1 (round) … 2 (corner) → guide 0 … 1
+ */
+type AdjKind = 'frac' | 'ang' | 'half' | 'hole' | 'minus1'
+
+function adjToRaw(kind: AdjKind, v: number): number {
+  switch (kind) {
+    case 'ang':
+      return ((((v - 90) % 360) + 360) % 360) * 60000
+    case 'half':
+      return (v / 2) * 100000
+    case 'hole':
+      return ((1 - v) / 2) * 100000
+    case 'minus1':
+      return (v - 1) * 100000
+    default:
+      return v * 100000
+  }
+}
+
 /** `adj[]` slots whose public meaning is not the plain guide fraction. */
-const DEF_ADJ_KIND: Partial<Record<PresetName, ('frac' | 'minus1' | 'half')[]>> = {
+const DEF_ADJ_KIND: Partial<Record<PresetName, AdjKind[]>> = {
   star24: ['half'], // inner / outer radius ratio → guide stores half of it
   star32: ['half'],
   teardrop: ['minus1'], // 1 (round) … 2 (corner) → guide 0 … 1
@@ -2999,44 +3025,144 @@ const DEF_ADJ_KIND: Partial<Record<PresetName, ('frac' | 'minus1' | 'half')[]>> 
 const SHADE_K = { lighten: 1.4, lightenLess: 1.2, darken: 0.6, darkenLess: 0.8 } as const
 
 /**
- * Public `adj[]` (0..1 fractions; degrees for polar-handle slots) → the
- * preset's DrawingML adjust guides by name, in raw OOXML units (fractions
- * ×100000, angles in 60000ths of a degree) — what `a:avLst/a:gd` stores.
- * Only the slots given in `adj` are returned; the rest keep their defaults.
- * `undefined` for a name without a DrawingML definition.
+ * Public `adj[]` (0..1 fractions; degrees for angle slots — see `AdjKind`)
+ * → the preset's DrawingML adjust guides by name, in raw OOXML units
+ * (fractions ×100000, angles in 60000ths of a degree) — what `a:avLst/a:gd`
+ * stores. The whole `avLst` is returned, in its order: slots not given in
+ * `adj` carry their defaults — PowerPoint rejects a partial list for presets
+ * with hidden guides (`hexagon` without `vf`, `star5` without `hf`/`vf`).
+ * `undefined` for a name without a known guide mapping.
  */
 export function presetAdjToOoxml(name: string, adj: readonly (number | null | undefined)[] | undefined): Record<string, number> | undefined {
   const raw = adjToGuides(name, adj)
-  return raw && Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, Math.round(v)]))
+  if (!raw) return undefined
+  const def = (PRESET_DEFS as Record<string, (typeof PRESET_DEFS)[PresetName] | undefined>)[name]
+  const all = { ...(def ? presetDefDefaults(def) : HAND_BUILT_AV[name]), ...raw }
+  return Object.fromEntries(Object.entries(all).map(([k, v]) => [k, Math.round(v)]))
 }
 
 /**
- * Hand-built presets (no entry in `PRESET_DEFS`) whose public `adj[]` is the
- * DrawingML guide itself as a 0..1 fraction (of the short side): the rect
- * family's corner guides, in `a:avLst` order.
+ * The full `avLst` of each `HAND_BUILT_GUIDES` preset with its ECMA-376
+ * defaults (raw units, `presetShapeDefinitions.xml`), hidden guides included.
+ * Aliases carry the guides of the preset they are written as; `snipRect`
+ * keeps its own default snip, not `octagon`'s 29289.
  */
-const HAND_BUILT_GUIDES: Record<string, string[]> = {
-  roundRect: ['adj'],
-  round1Rect: ['adj'],
-  round2SameRect: ['adj1', 'adj2'],
-  round2DiagRect: ['adj1', 'adj2'],
-  snipRect: ['adj'],
-  snip1Rect: ['adj'],
-  snip2SameRect: ['adj1', 'adj2'],
-  snip2DiagRect: ['adj1', 'adj2'],
-  snipRoundRect: ['adj1', 'adj2'],
+const HAND_BUILT_AV: Record<string, Record<string, number>> = {
+  roundRect: { adj: 16667 },
+  round1Rect: { adj: 16667 },
+  round2SameRect: { adj1: 16667, adj2: 0 },
+  round2DiagRect: { adj1: 16667, adj2: 0 },
+  snipRect: { adj: 16667 },
+  snip1Rect: { adj: 16667 },
+  snip2SameRect: { adj1: 16667, adj2: 0 },
+  snip2DiagRect: { adj1: 0, adj2: 16667 },
+  snipRoundRect: { adj1: 16667, adj2: 16667 },
+  triangle: { adj: 50000 },
+  parallelogram: { adj: 25000 },
+  trapezoid: { adj: 25000 },
+  nonIsoscelesTrapezoid: { adj1: 25000, adj2: 25000 },
+  hexagon: { adj: 25000, vf: 115470 },
+  octagon: { adj: 29289 },
+  homePlate: { adj: 50000 },
+  chevron: { adj: 50000 },
+  plaque: { adj: 16667 },
+  diagStripe: { adj: 50000 },
+  cube: { adj: 25000 },
+  cube2: { adj: 25000 },
+  bevel: { adj: 12500 },
+  moon: { adj: 50000 },
+  mathMinus: { adj1: 23520 },
+  bracketPair: { adj: 16667 },
+  rightArrow: { adj1: 50000, adj2: 50000 },
+  leftArrow: { adj1: 50000, adj2: 50000 },
+  downArrow: { adj1: 50000, adj2: 50000 },
+  leftRightArrow: { adj1: 50000, adj2: 50000 },
+  wedgeRectCallout: { adj1: -20833, adj2: 62500 },
+  wedgeEllipseCallout: { adj1: -20833, adj2: 62500 },
+  wedgeRoundRectCallout: { adj1: -20833, adj2: 62500, adj3: 16667 },
+  star4: { adj: 12500 },
+  star5: { adj: 19098, hf: 105146, vf: 110557 },
+  star6: { adj: 28868, hf: 115470 },
+  star7: { adj: 34601, hf: 102572, vf: 105210 },
+  star8: { adj: 37500 },
+  star10: { adj: 42533, hf: 105146 },
+  star12: { adj: 37500 },
+  star16: { adj: 37500 },
+  pie: { adj1: 0, adj2: 16200000 },
+  chord: { adj1: 2700000, adj2: 16200000 },
+  arc2: { adj1: 16200000, adj2: 0 },
+  blockArc: { adj1: 10800000, adj2: 0, adj3: 25000 },
+  donut: { adj: 25000 },
+}
+
+const frac = (...names: string[]): [string, AdjKind][] => names.map((n) => [n, 'frac'])
+const starGuides: [string, AdjKind][] = [['adj', 'half']]
+
+/**
+ * Hand-built presets (no entry in `PRESET_DEFS`): each public `adj[]` slot →
+ * its DrawingML guide name (the `a:avLst` of the preset's definition) and
+ * conversion. Our alias presets (`snipRect`, `cube2`, `arc2`) use the guides
+ * of the DrawingML preset they are written as (`octagon`, `cube`, `arc`).
+ */
+const HAND_BUILT_GUIDES: Record<string, [string, AdjKind][]> = {
+  // rect family: corner guides as fractions of the short side
+  roundRect: frac('adj'),
+  round1Rect: frac('adj'),
+  round2SameRect: frac('adj1', 'adj2'),
+  round2DiagRect: frac('adj1', 'adj2'),
+  snipRect: frac('adj'),
+  snip1Rect: frac('adj'),
+  snip2SameRect: frac('adj1', 'adj2'),
+  snip2DiagRect: frac('adj1', 'adj2'),
+  snipRoundRect: frac('adj1', 'adj2'),
+  triangle: frac('adj'),
+  parallelogram: frac('adj'),
+  trapezoid: frac('adj'),
+  nonIsoscelesTrapezoid: frac('adj1', 'adj2'),
+  hexagon: frac('adj'),
+  octagon: frac('adj'),
+  homePlate: frac('adj'),
+  chevron: frac('adj'),
+  plaque: frac('adj'),
+  diagStripe: frac('adj'),
+  cube: frac('adj'),
+  cube2: frac('adj'),
+  bevel: frac('adj'),
+  moon: frac('adj'),
+  mathMinus: frac('adj1'),
+  bracketPair: frac('adj'),
+  rightArrow: frac('adj1', 'adj2'),
+  leftArrow: frac('adj1', 'adj2'),
+  downArrow: frac('adj1', 'adj2'),
+  leftRightArrow: frac('adj1', 'adj2'),
+  wedgeRectCallout: frac('adj1', 'adj2'),
+  wedgeEllipseCallout: frac('adj1', 'adj2'),
+  wedgeRoundRectCallout: frac('adj1', 'adj2', 'adj3'),
+  star4: starGuides,
+  star5: starGuides,
+  star6: starGuides,
+  star7: starGuides,
+  star8: starGuides,
+  star10: starGuides,
+  star12: starGuides,
+  star16: starGuides,
+  pie: [['adj1', 'ang'], ['adj2', 'ang']],
+  chord: [['adj1', 'ang'], ['adj2', 'ang']],
+  arc2: [['adj1', 'ang'], ['adj2', 'ang']],
+  blockArc: [['adj1', 'ang'], ['adj2', 'ang'], ['adj3', 'frac']],
+  donut: [['adj', 'hole']],
 }
 
 /** `presetAdjToOoxml` without the integer rounding — what the evaluator itself consumes. */
 function adjToGuides(name: string, adj: readonly (number | null | undefined)[] | undefined): Record<string, number> | undefined {
   const def = (PRESET_DEFS as Record<string, (typeof PRESET_DEFS)[PresetName] | undefined>)[name]
   if (!def) {
-    const names = HAND_BUILT_GUIDES[name]
-    if (!names) return undefined
+    const slots = HAND_BUILT_GUIDES[name]
+    if (!slots) return undefined
     const out: Record<string, number> = {}
-    names.forEach((g, k) => {
+    slots.forEach(([g, kind], k) => {
       const v = adj?.[k]
-      if (v != null && !Number.isNaN(v)) out[g] = v * 100000
+      if (v != null && !Number.isNaN(v)) out[g] = adjToRaw(kind, v)
     })
     return out
   }
@@ -3047,11 +3173,7 @@ function adjToGuides(name: string, adj: readonly (number | null | undefined)[] |
   def.av.forEach((g, k) => {
     const v = adj?.[k]
     if (v == null || Number.isNaN(v)) return
-    if (angular.has(g.name)) out[g.name] = v * 60000
-    else {
-      const kind = DEF_ADJ_KIND[name as PresetName]?.[k]
-      out[g.name] = (kind === 'minus1' ? v - 1 : kind === 'half' ? v / 2 : v) * 100000
-    }
+    out[g.name] = angular.has(g.name) ? v * 60000 : adjToRaw(DEF_ADJ_KIND[name as PresetName]?.[k] ?? 'frac', v)
   })
   return out
 }

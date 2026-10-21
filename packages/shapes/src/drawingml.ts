@@ -8,6 +8,9 @@
  * `outerShdw`). Units: pt for sizes, OOXML raw values for `av` (fractions
  * ×100000, angles in 60000ths of a degree) — `presetAdjToOoxml` from `core`.
  *
+ * Our alias presets are written as the DrawingML preset they draw
+ * (`snipRect` → `octagon`, `cube2` → `cube`, `arc2` → `arc`).
+ *
  * Custom outlines carry only `M L C Z`: SVG arcs are converted to cubics
  * (`arcsToCubics`), since DrawingML has no endpoint arc.
  *
@@ -63,6 +66,11 @@ export interface DrawingMLShape {
   flipV?: boolean
 }
 
+/** Our preset names that are not ECMA-376 presets → the DrawingML `prst` they are written as. */
+const PRST_ALIAS: Record<string, string> = { snipRect: 'octagon', cube2: 'cube', arc2: 'arc' }
+/** Guides an alias needs when its own default differs from the aliased preset's (octagon: 29289). */
+const ALIAS_DEFAULT_AV: Record<string, Record<string, number>> = { snipRect: { adj: 16667 } }
+
 /** Rect-family presets whose corners a preset guide can express only with the plain `round` profile. */
 const CORNER_PRESETS = new Set(['roundRect', 'round1Rect', 'round2SameRect', 'round2DiagRect', 'snipRect', 'snip2DiagRect', 'snipRoundRect'])
 
@@ -71,6 +79,11 @@ function fillOf(f: Fill | null | undefined): DrawingMLFill {
   const v = f ?? { type: 'solid' as const, color: DEFAULT_FILL }
   if (v.type === 'solid') return { type: 'solid', color: v.color, ...(v.alpha != null && v.alpha < 1 ? { alpha: v.alpha } : {}) }
   return { type: 'gradient', angle: v.angle, stops: v.stops.map((s) => ({ ...s })) }
+}
+
+function presetGeometry(preset: string, av: Record<string, number> | undefined): DrawingMLGeometry {
+  const all = { ...ALIAS_DEFAULT_AV[preset], ...av }
+  return { preset: PRST_ALIAS[preset] ?? preset, ...(Object.keys(all).length ? { av: all } : {}) }
 }
 
 export function toDrawingML(spec: ShapeSpec): DrawingMLShape {
@@ -89,7 +102,7 @@ export function toDrawingML(spec: ShapeSpec): DrawingMLShape {
     geometry = spec.adj?.length && !av
       ? // adjusted, but no known guide mapping for this preset — keep the exact outline
         { custom: [{ d: toD(arcsToCubics(resolveGeometry(spec).path)), w: spec.w, h: spec.h }] }
-      : { preset: spec.preset, ...(av && Object.keys(av).length ? { av } : {}) }
+      : presetGeometry(spec.preset, av)
   }
 
   const shadow = spec.effects?.find((e) => e.kind === 'outerShadow')
