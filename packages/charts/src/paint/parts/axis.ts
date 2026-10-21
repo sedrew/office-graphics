@@ -8,13 +8,14 @@
  * M3 covers the column orientation (value axis vertical/left, category axis
  * horizontal/bottom). Bar-direction swap comes with the marks pass.
  */
-import type { Box } from 'core/geometry/types.js'
+import type { Box, Pt } from 'core/geometry/types.js'
 import { crisp } from 'core/geometry/snap.js'
 import type { MeasureText, MeasuredText } from '../../measure/text.js'
 import type { ChartTheme } from '../../theme.js'
 import type { Surface, TextRunLike } from '../../surface/types.js'
 import { DEFAULTS } from '../../spec.js'
 import type { ResolvedCategoryAxis, ResolvedValueAxis } from '../../resolve-axes.js'
+import { rotatedExtent, rotatedOrigin } from './rotated.js'
 
 const TICK = 4
 const LABEL_GAP = 3
@@ -63,7 +64,7 @@ export function layoutValueAxis(
   const font = axis.tickLabel ?? axisFont(theme)
   const labels =
     axis.labelPos === 'none' ? [] : axis.ticks.map((t) => measure([{ text: axis.format(t), ...font }]))
-  const maxW = labels.reduce((m, l) => Math.max(m, l.w), 0)
+  const maxW = sideLabelsWidth(labels, axis.labelRotation)
   const fs = font.fontSize ?? DEFAULTS.axisFontSize
   let gutter = labels.length ? Math.max(0, maxW + labelPad(fs)) : 0
   let titleM: MeasuredText | null = null
@@ -74,6 +75,29 @@ export function layoutValueAxis(
     gutter += TITLED_PAD + band
   }
   return { gutter, labels, titleM, titleBand: band }
+}
+
+/** Widest tick label beside a vertical axis — by its rotated box when turned. */
+function sideLabelsWidth(labels: MeasuredText[], rot: number): number {
+  return labels.reduce((w, l) => Math.max(w, rot ? rotatedExtent(l.w, l.h, rot).w : l.w), 0)
+}
+
+/**
+ * Draw origin of a tick label turned by `rot` beside a vertical axis, its
+ * near edge at x = `inner`, for the tick at `y`. Measured on PowerPoint 16.93:
+ * the middle of the text's axis-side end (its end on a left axis, its start
+ * on a right one) sits on the tick, the end edge clear of the axis; vertical
+ * text (±90°) is centred on the tick instead.
+ */
+function sideLabelOrigin(m: MeasuredText, rot: number, inner: number, y: number, right: boolean): Pt {
+  const dir = right ? 1 : -1
+  if (Math.abs(rot) === 90) {
+    const ext = rotatedExtent(m.w, m.h, rot)
+    return rotatedOrigin({ x: m.w / 2, y: m.h / 2 }, { x: inner + (dir * ext.w) / 2, y }, rot)
+  }
+  const near = { x: right ? 0 : m.w, y: m.h / 2 }
+  const clear = (m.h / 2) * Math.abs(Math.sin((rot * Math.PI) / 180))
+  return rotatedOrigin(near, { x: inner + dir * clear, y }, rot)
 }
 
 export function drawValueAxis(
@@ -109,13 +133,10 @@ export function drawValueAxis(
       )
     }
     const m = layout.labels[i]
-    if (m)
-      surface.text(
-        m.layout,
-        { x: right ? labelInner : labelInner - m.w, y: y - m.h / 2 },
-        undefined,
-        { role: 'tick-label', axis: ax, tick: i, calc: { value: axis.ticks[i] } },
-      )
+    const meta = { role: 'tick-label', axis: ax, tick: i, calc: { value: axis.ticks[i] } } as const
+    if (m && axis.labelRotation)
+      surface.text(m.layout, sideLabelOrigin(m, axis.labelRotation, labelInner, y, right), { rotate: axis.labelRotation }, meta)
+    else if (m) surface.text(m.layout, { x: right ? labelInner : labelInner - m.w, y: y - m.h / 2 }, undefined, meta)
   }
 
   if (axis.title && layout.titleM) {
@@ -146,7 +167,10 @@ export function layoutValueAxisH(
   const labels =
     axis.labelPos === 'none' ? [] : axis.ticks.map((t) => measure([{ text: axis.format(t), ...font }]))
   const fs = font.fontSize ?? DEFAULTS.axisFontSize
-  let gutter = labels.length ? Math.max(0, LABEL_LINE * fs + labelPad(fs)) : 0
+  const rot = axis.labelRotation
+  // a rotated label is as tall as its rotated box
+  const extent = rot ? Math.max(0, ...labels.map((m) => rotatedExtent(m.w, m.h, rot).h)) : LABEL_LINE * fs
+  let gutter = labels.length ? Math.max(0, extent + labelPad(fs)) : 0
   let titleM: MeasuredText | null = null
   let band = 0
   if (axis.title) {
@@ -155,6 +179,17 @@ export function layoutValueAxisH(
     gutter += TITLED_PAD + band
   }
   return { gutter, labels, titleM, titleBand: band }
+}
+
+/**
+ * Draw origin of a tick label turned by `rot` under a horizontal axis (shared
+ * with the category axis): turned counter-clockwise the label ends at the
+ * axis, clockwise it starts there; its middle line passes through `x`.
+ */
+function underLabelOrigin(m: MeasuredText, rot: number, x: number, top: number): Pt {
+  const end = { x: rot < 0 ? m.w : 0, y: m.h / 2 }
+  const lift = (m.h / 2) * Math.abs(Math.cos((rot * Math.PI) / 180))
+  return rotatedOrigin(end, { x, y: top + lift }, rot)
 }
 
 export function drawValueAxisH(
@@ -179,7 +214,9 @@ export function drawValueAxisH(
       surface.line({ x, y: tickIn ? baseY - TICK : baseY }, { x, y: tickOut ? baseY + TICK : baseY }, s)
     }
     const m = layout.labels[i]
-    if (m) surface.text(m.layout, { x: x - m.w / 2, y: labelTop })
+    if (m && axis.labelRotation)
+      surface.text(m.layout, underLabelOrigin(m, axis.labelRotation, x, labelTop), { rotate: axis.labelRotation })
+    else if (m) surface.text(m.layout, { x: x - m.w / 2, y: labelTop })
   }
   if (axis.title && layout.titleM) {
     const m = layout.titleM
@@ -208,7 +245,10 @@ export function layoutCategoryAxis(
       ? []
       : axis.categories.map((c) => measure([{ text: axis.format(c), ...font }]))
   const fs = font.fontSize ?? DEFAULTS.axisFontSize
-  let gutter = labels.length ? Math.max(0, LABEL_LINE * fs + labelPad(fs)) : 0
+  const rot = axis.labelRotation
+  // a rotated label is as tall as its rotated box
+  const extent = rot ? Math.max(0, ...labels.map((m) => rotatedExtent(m.w, m.h, rot).h)) : LABEL_LINE * fs
+  let gutter = labels.length ? Math.max(0, extent + labelPad(fs)) : 0
   let titleM: MeasuredText | null = null
   let band = 0
   if (axis.title) {
@@ -217,6 +257,36 @@ export function layoutCategoryAxis(
     gutter += TITLED_PAD + band
   }
   return { gutter, labels, titleM, titleBand: band }
+}
+
+/** Top of the category tick labels under a plot. */
+function categoryLabelTop(axis: ResolvedCategoryAxis, plot: Box): number {
+  return plot.y + plot.h + (hasOut(axis.majorTickMark) ? TICK : 0) + LABEL_GAP
+}
+
+/**
+ * Rotated tick labels under a manually placed plot: as PowerPoint does, a label
+ * that would run past `bottom` (the chart's bottom edge) wraps onto more lines,
+ * each ending (or, turned clockwise, starting) at the axis.
+ */
+export function wrapRotatedCategoryLabels(
+  axis: ResolvedCategoryAxis,
+  layout: CategoryAxisLayout,
+  plot: Box,
+  bottom: number,
+  measure: MeasureText,
+): CategoryAxisLayout {
+  const rot = axis.labelRotation
+  const sin = Math.abs(Math.sin((rot * Math.PI) / 180))
+  const room = bottom - categoryLabelTop(axis, plot)
+  if (!rot || sin < 0.01 || room <= 0) return layout
+  const font = axis.tickLabel
+  const labels = layout.labels.map((m, i) =>
+    rotatedExtent(m.w, m.h, rot).h <= room
+      ? m
+      : measure([{ text: axis.format(axis.categories[i]), ...font }], { maxWidth: room / sin, align: rot < 0 ? 'r' : 'l' }),
+  )
+  return { ...layout, labels }
 }
 
 export function drawCategoryAxis(
@@ -249,14 +319,16 @@ export function drawCategoryAxis(
     })
   }
 
-  const labelTop = baseY + (tickOut ? TICK : 0) + LABEL_GAP
+  const labelTop = categoryLabelTop(axis, plot)
+  const rot = axis.labelRotation
   for (let i = 0; i < layout.labels.length; i++) {
     const m = layout.labels[i]
-    surface.text(m.layout, { x: anchors[i] - m.w / 2, y: labelTop }, undefined, {
-      role: 'tick-label',
-      axis: 'category',
-      tick: i,
-    })
+    const meta = { role: 'tick-label', axis: 'category', tick: i } as const
+    if (!rot) {
+      surface.text(m.layout, { x: anchors[i] - m.w / 2, y: labelTop }, undefined, meta)
+      continue
+    }
+    surface.text(m.layout, underLabelOrigin(m, rot, anchors[i], labelTop), { rotate: rot }, meta)
   }
 
   if (axis.title && layout.titleM) {
@@ -280,7 +352,7 @@ export function layoutCategoryAxisV(
     axis.labelPos === 'none'
       ? []
       : axis.categories.map((c) => measure([{ text: axis.format(c), ...font }]))
-  const maxW = labels.reduce((m, l) => Math.max(m, l.w), 0)
+  const maxW = sideLabelsWidth(labels, axis.labelRotation)
   const fs = font.fontSize ?? DEFAULTS.axisFontSize
   let gutter = labels.length ? Math.max(0, maxW + labelPad(fs)) : 0
   let titleM: MeasuredText | null = null
@@ -324,7 +396,9 @@ export function drawCategoryAxisV(
   const labelRight = plot.x - (tickOut ? TICK : 0) - LABEL_GAP
   for (let i = 0; i < layout.labels.length; i++) {
     const m = layout.labels[i]
-    surface.text(m.layout, { x: labelRight - m.w, y: anchors[i] - m.h / 2 })
+    if (axis.labelRotation)
+      surface.text(m.layout, sideLabelOrigin(m, axis.labelRotation, labelRight, anchors[i], false), { rotate: axis.labelRotation })
+    else surface.text(m.layout, { x: labelRight - m.w, y: anchors[i] - m.h / 2 })
   }
 
   if (axis.title && layout.titleM) {

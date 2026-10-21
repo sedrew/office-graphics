@@ -42,6 +42,11 @@ export interface TextProps {
   bold?: boolean
   italic?: boolean
   color?: string
+  /**
+   * `a:bodyPr/@rot` — text rotation in degrees, clockwise (`-90` reads bottom →
+   * top). Applies to axis tick labels and data labels.
+   */
+  rotation?: number
 }
 
 export type RichText = { text: string; props?: TextProps }[]
@@ -69,7 +74,11 @@ export interface DataLabels {
   showLegendKey?: boolean
   separator?: string
   numFmt?: NumFmt
-  position?: 'ctr' | 'inEnd' | 'inBase' | 'outEnd' | 'bestFit'
+  /**
+   * `c:dLblPos`. Bars: `ctr` / `inEnd` / `inBase` / `outEnd` / `bestFit`;
+   * line / scatter points: `t` / `b` / `l` / `r` / `ctr` (default `r`).
+   */
+  position?: 'ctr' | 'inEnd' | 'inBase' | 'outEnd' | 'bestFit' | 't' | 'b' | 'l' | 'r'
   txPr?: TextProps
 }
 

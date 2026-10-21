@@ -17,6 +17,7 @@ import {
   layoutValueAxis,
   drawValueAxis,
   layoutCategoryAxis,
+  wrapRotatedCategoryLabels,
   drawCategoryAxis,
   layoutValueAxisH,
   drawValueAxisH,
@@ -27,7 +28,7 @@ import {
   titleBand,
 } from './parts/axis.js'
 import { drawBars } from './marks/bar.js'
-import { drawBarLabels, type LabelPos, type BarLabelBox } from './parts/data-labels.js'
+import { drawBarLabels, drawPointLabels, type LabelPos, type PointLabelPos, type BarLabelBox } from './parts/data-labels.js'
 import type { BarRect } from 'core/geometry/band.js'
 import { makeFormatter } from '../format.js'
 import type { DataLabels } from '../spec.js'
@@ -326,13 +327,20 @@ export function paintChart(model: ChartModel, surface: Surface, ctx: PaintCtx): 
         if (rp.kind === 'bar')
           drawColBarPlot(surface, plotArea, rp, scale, axis, ctx.measure, model.theme, ctx.dump)
         else if (rp.kind === 'line')
-          drawColLinePlot(surface, plotArea, rp, scale, anchors, model.dispBlanksAs, model.theme)
+          drawColLinePlot(surface, plotArea, rp, scale, anchors, model.dispBlanksAs, model.theme, axis, ctx.measure)
         else drawColAreaPlot(surface, plotArea, rp, scale, axis, anchors, model.dispBlanksAs)
       }
     })
 
     surface.layer('category-axis', () =>
-      drawCategoryAxis(surface, cat, plotArea, anchors, boundaries, ca),
+      drawCategoryAxis(
+        surface,
+        cat,
+        plotArea,
+        anchors,
+        boundaries,
+        manual ? wrapRotatedCategoryLabels(cat, ca, plotArea, drawBox.y + drawBox.h, ctx.measure) : ca,
+      ),
     )
     if (va) surface.layer('value-axis', () => drawValueAxis(surface, value, plotArea, valScale, va))
     if (value2 && v2)
@@ -515,9 +523,12 @@ function drawColLinePlot(
   anchors: number[],
   dispBlanksAs: 'gap' | 'zero' | 'span',
   theme: ChartTheme,
+  axis: ResolvedValueAxis,
+  measure: MeasureText,
 ): void {
   const l = rp.line!
   const stacked = stackLines(rp.series, l.grouping, dispBlanksAs)
+  const markers = rp.series.map((s, si) => (l.marker || s.marker ? resolveMarker(s, si, theme) : null))
   rp.series.forEach((s, si) => {
     const pts = stacked[si].map((v, i) => (v == null ? null : ({ x: anchors[i], y: scale(v) } as Pt)))
     drawLine(surface, {
@@ -528,9 +539,39 @@ function drawColLinePlot(
       dash: s.line?.dash,
       smooth: s.smooth ?? l.smooth,
       connectGaps: dispBlanksAs === 'span',
-      marker: l.marker || s.marker ? resolveMarker(s, si, theme) : null,
+      marker: markers[si],
     })
   })
+  // labels over every line of the plot; a series' own `dLbls` overrides the plot's
+  rp.series.forEach((s, si) => {
+    const dl = s.dLbls ?? l.dLbls
+    if (!dl || !(dl.showVal || dl.showPercent)) return
+    const m = markers[si]
+    drawPointLabels(surface, {
+      points: stacked[si].flatMap((v, i) =>
+        v == null || s.values[i] == null ? [] : [{ series: si, category: i, value: s.values[i]!, x: anchors[i], y: scale(v) }],
+      ),
+      format: dl.numFmt ? makeFormatter(dl.numFmt) : axis.format,
+      position: POINT_POS.has(dl.position as PointLabelPos) ? (dl.position as PointLabelPos) : 'r',
+      font: labelFont(dl, theme),
+      measure,
+      offset: m && m.symbol !== 'none' ? m.size / 2 : 0,
+      rotation: dl.txPr?.rotation,
+    })
+  })
+}
+
+const POINT_POS = new Set<PointLabelPos>(['ctr', 't', 'b', 'l', 'r'])
+const BAR_POS = new Set<LabelPos>(['ctr', 'inEnd', 'inBase', 'outEnd', 'bestFit'])
+
+function labelFont(dl: DataLabels, theme: ChartTheme) {
+  return {
+    fontFamily: dl.txPr?.fontFamily ?? theme.fontFamily,
+    fontSize: dl.txPr?.fontSize ?? (theme.fontSize ?? DEFAULTS.labelFontSize),
+    bold: dl.txPr?.bold,
+    italic: dl.txPr?.italic,
+    color: dl.txPr?.color ?? theme.fontColor,
+  }
 }
 
 function drawColAreaPlot(
@@ -739,16 +780,11 @@ function drawSeriesBarLabels(
         plot: inp.plot,
         rects: inp.rects.filter((r) => r.series === si && s.pointFills?.[r.category] !== null),
         format: dl.numFmt ? makeFormatter(dl.numFmt) : inp.axisFormat,
-        position: (dl.position as LabelPos) ?? (inp.grouping === 'clustered' ? 'outEnd' : 'ctr'),
+        position: BAR_POS.has(dl.position as LabelPos) ? (dl.position as LabelPos) : inp.grouping === 'clustered' ? 'outEnd' : 'ctr',
         barDir: inp.barDir,
-        font: {
-          fontFamily: dl.txPr?.fontFamily ?? inp.theme.fontFamily,
-          fontSize: dl.txPr?.fontSize ?? (inp.theme.fontSize ?? DEFAULTS.labelFontSize),
-          bold: dl.txPr?.bold,
-          italic: dl.txPr?.italic,
-          color: dl.txPr?.color ?? inp.theme.fontColor,
-        },
+        font: labelFont(dl, inp.theme),
         measure: inp.measure,
+        rotation: dl.txPr?.rotation,
       }),
     )
   })

@@ -39,6 +39,8 @@ export interface ResolvedValueAxis {
   title: { runs: TextRunLike[] } | null
   /** Font for the tick labels (from `axis.txPr`, else theme + `axisFontSize`). */
   tickLabel: Omit<TextRunLike, 'text'>
+  /** Tick-label rotation, degrees clockwise (`axis.txPr.rotation`; 0 = horizontal). */
+  labelRotation: number
   reversed: boolean
 }
 
@@ -57,6 +59,8 @@ export interface ResolvedCategoryAxis {
   labelPos: 'nextTo' | 'high' | 'low' | 'none'
   title: { runs: TextRunLike[] } | null
   tickLabel: Omit<TextRunLike, 'text'>
+  /** Tick-label rotation, degrees clockwise (`axis.txPr.rotation`; 0 = horizontal). */
+  labelRotation: number
   crossBetween: 'between' | 'midCat'
 }
 
@@ -177,6 +181,7 @@ export function buildValueAxis(
       ? { runs: runsFrom(s.title.text, s.title.txPr, theme, { fontSize: DEFAULTS.axisTitleFontSize }) }
       : null,
     tickLabel: tickLabelFont(s.txPr, theme),
+    labelRotation: s.txPr?.rotation ?? 0,
     reversed: s.scaling?.orientation === 'maxMin',
   }
 }
@@ -256,6 +261,7 @@ export function resolveAxes(
       ? { runs: runsFrom(catSpec.title.text, catSpec.title.txPr, theme, { fontSize: DEFAULTS.axisTitleFontSize }) }
       : null,
     tickLabel: tickLabelFont(catSpec.txPr, theme),
+    labelRotation: catSpec.txPr?.rotation ?? 0,
     // absent `c:crossBetween`: only area charts anchor points ON the category
     // boundaries; bars AND lines sit mid-band (measured on PowerPoint 16.93)
     crossBetween: catSpec.crossBetween ?? (plot.type === 'area' ? 'midCat' : 'between'),
