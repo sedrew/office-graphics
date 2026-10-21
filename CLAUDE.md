@@ -19,27 +19,35 @@ Monorepo (`bun`, `packages/{core,charts,shapes}`).
   the chart XML part; output is self-contained SVG). Depends on `core`
   (`workspace:*`) for all geometry, and optionally on the peer `@vyaz/core` (rich-text
   mode, `createRichTextMeasure()`) in `measure/text.ts` only, for proportional
-  text; `paint/` and `surface/` never import it. `computeChartLayout(spec, opts)` returns the layout as
+  text; `paint/` and `surface/` never import it. `bun install` does not fetch
+  that peer — it is linked from a sibling `../vyaz` checkout; without it
+  `tsc -p packages/charts` fails on `measure/text.ts`. `computeChartLayout(spec, opts)` returns the layout as
   plain data (no SVG) for pptx-assembly consumers.
 - `shapes` — MS Office auto-shape geometry → SVG. `ShapeSpec` (preset +
   PowerPoint-style `adj` fractions + fill/stroke/effects) → `core/shape` →
   `PathCmd[]` → SVG, plus friendly builders (`roundedRect`, `squircle`,
   `donut`, `arrow`, …) and effects as `<filter>`. Depends on `core`.
-  `core/shape` covers **130 of ~187** `MSO_SHAPE` presets (rect family,
-  polygons, stars 4–32, block arrows, arc family, the full flowchart set,
-  cylinders, brackets/braces, cloud/wave/scroll/seal banners, wedge callouts,
-  action-button frames+glyphs, math signs). `ResolvedShape.shades` carries 3-D
-  face regions (cube / bevel / can) as `{ path, k }` (lightness multiplier).
-  Remaining ~57: curved / bent arrows, gears≥9, leader-line callouts, and
-  shapes whose inner detail lines need a stroking surface
-  (`flowChartPredefinedProcess` / `InternalStorage` render as their silhouette).
+  `core/shape` covers **all 187** ECMA-376 presets plus three aliases
+  (`snipRect`, `cube2`, `arc2` — written to DrawingML as `octagon`, `cube`,
+  `arc`): 96 are evaluated from the standard's definitions (`DEF_DRIVEN`,
+  generated `preset-defs-data.ts`), the rest are hand-built.
+  `ResolvedShape.shades` carries 3-D face regions (cube / bevel / can) as
+  `{ path, k }` (lightness multiplier), `details` stroke-only inner lines.
+  Known gaps: the line callouts (`callout1–3`, `borderCallout*`,
+  `accentCallout*`, `accentBorderCallout*`) ignore `adj`;
+  `flowChartPredefinedProcess` / `InternalStorage` render as their silhouette.
+  `toDrawingML(spec)` is the native-object twin of the SVG render: preset +
+  the full `avLst` (`presetAdjToOoxml`; PowerPoint rejects a partial list for
+  presets with hidden guides), else `custGeom`; fill, line, and every effect.
 
 Commands:
 
 - Typecheck: `bun run typecheck` · build: `bun run build`
-- Full test suite: `bun run test` (core math + charts unit/golden + shapes unit/golden)
+- Full test suite: `bun run test` (core math + charts unit/golden + shapes unit/golden, incl. the shapes PowerPoint-geometry parity; `parity-analyze`'s own tests are `bun run test:parity`)
 - Per package: `bun run test:core` · `bun run test:charts` · `bun run test:shapes`
 - Golden cases: charts `bun run test:cases[:update]` · shapes `bun run test:shapes:cases[:update]`
+- Shapes PowerPoint reference: `bun run gen:shapes:reference` (needs PowerPoint)
+- Shapes export vs PowerPoint: `sh packages/shapes/tests/powerpoint/compare.sh` (needs PowerPoint) → `packages/shapes/tests/.out/compare/compare.pdf`
 
 ## Charts parity testing
 
@@ -77,21 +85,35 @@ annotations are off by default with zero output/CPU change.
 
 ## Shapes golden corpus + parity
 
-`packages/shapes/tests/cases/<case>/` — `input.json` (`{ spec: ShapeSpec, opts?, reference? }`)
-→ `expected.svg` (string gate) + `expected.png` (resvg raster, `looks-same`).
-`bun run test:shapes:cases[:update]`. 37 cases covering the five rect corner
-profiles, per-corner rect presets, polygons, the arc family, gradient / dashed
-styling, rotation and the shadow / glow `<filter>` paths.
+`packages/shapes/tests/` is the whole harness: `shapes.test.ts` (unit) +
+`cases.test.ts` (golden) + `powerpoint/` (reference extraction).
+`cases/<group>/<case>/` — `input.json` (`{ spec: ShapeSpec, opts?, minMatch? }`)
+→ `expected.svg` (string gate) + `reference.json` (PowerPoint's outline).
+`bun run test:shapes:cases[:update]`.
 
-PowerPoint parity mirrors the charts flow: `bun run gen:shapes:reference`
-(`packages/shapes/tests/preset.py`, python-pptx) lays several preset
-auto-shapes per slide on a 4×3 grid → `cases/_reference.pptx` +
-`_manifest.json` (`{slide, case, box}` inches). Export the slides to PNG, then
-`bun run import:shapes:reference <png-dir>` crops each shape's box into
-`cases/<name>/reference.png`. When a case has `reference.png`, `cases.test.ts`
-runs a `pixelmatch` parity `%` (informational unless `reference.gate`). Cases
-with no PowerPoint equivalent (cornerStyle smooth/squircle/scoop, effects,
-gradient, rotation, `snipRect`) are skipped by the generator — 27 of 37 map.
+`reference.json` is vector geometry from PowerPoint itself: `bun run
+gen:shapes:reference` (`powerpoint/run.sh`, macOS) builds `_deck.pptm`
+(python-pptx, one preset per case, shape name = case id, +`DumpShapes.bas`),
+runs the `DumpShapes` macro — dumps `AutoShapeType` + effective `Adjustments`,
+converts every auto-shape to a freeform, saves a copy — and imports each
+`a:custGeom` (paths with `fill`/`stroke` flags, pt in the nominal box). The
+parity test renders it through our renderer as `spec.custom` with the case's
+own paint, so only geometry differs: pixel match % + IoU / Chamfer / structural
+flags, ranking in `tests/.out/parity-report.md`; gated when `minMatch` is set.
+261 of 265 cases map (cornerStyle smooth/squircle/scoop/sharp have no preset).
+Codegen from the ECMA-376 definitions lives in `packages/core/scripts/`
+(`bun run gen:preset-defs`).
+
+`compare.sh` checks the other direction — our DrawingML export. Every case
+plus an `adj` sweep (non-default values for each preset with a guide mapping)
+goes through `toDrawingML` into a deck (python-pptx builds the preset
+geometry; a preflight stops before PowerPoint if our `avLst` names or values
+differ from python-pptx's table), PowerPoint saves it as PDF, and each page is
+pixel-matched against our SVG → `compare.pdf` (PowerPoint · ours · diff, worst
+first). PowerPoint reads files reliably only inside its sandbox container, so
+the deck is opened from there. Measured this way: glow = full colour for
+`rad/2` past the edge then an erf falloff (σ ≈ `rad/6`); the inner shadow
+darkens the edge `dir` points to; dash lengths include the line caps.
 
 Analyzer-surfaced bugs — FIXED:
 
