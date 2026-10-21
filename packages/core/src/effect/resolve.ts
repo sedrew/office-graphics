@@ -36,8 +36,15 @@ export function resolveShadow(s: OuterShadow | InnerShadow): ResolvedShadow {
   }
 }
 
+/**
+ * PowerPoint's glow is not a plain blur of the silhouette: measured off an
+ * export (`rad` 12 pt), it is the full colour for ~`rad/2` past the edge, then
+ * an erf falloff with σ ≈ `rad/6` — gone by ~`rad`. A blur with σ = `rad/2`
+ * starts at half strength right at the edge.
+ */
 export const resolveGlow = (g: Glow): ResolvedGlow => ({
-  stdDev: blurToStdDev(g.rad),
+  spread: Math.max(0, g.rad) / 2,
+  stdDev: Math.max(0, g.rad) / 6,
   color: g.color,
   alpha: g.alpha ?? 1,
 })

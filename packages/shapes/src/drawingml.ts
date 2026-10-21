@@ -5,7 +5,7 @@
  * The twin of `renderShapeSVG` for writers that emit a native Office object
  * instead of a picture (a pptx / docx writer maps this 1:1 onto its own
  * library: preset + `avLst`, `custGeom`, `solidFill` / `gradFill`, `ln`,
- * `outerShdw`). Units: pt for sizes, OOXML raw values for `av` (fractions
+ * `effectLst`: `glow`, `innerShdw`, `outerShdw`, `reflection`, `softEdge`). Units: pt for sizes, OOXML raw values for `av` (fractions
  * ×100000, angles in 60000ths of a degree) — `presetAdjToOoxml` from `core`.
  *
  * Our alias presets are written as the DrawingML preset they draw
@@ -56,11 +56,37 @@ export interface DrawingMLShadow {
   dir: number
 }
 
+export interface DrawingMLGlow {
+  color: string
+  alpha: number
+  /** pt */
+  rad: number
+}
+
+/** `a:reflection` — a vertical mirror below the shape (`dir` 90°, `sy` −100 %, `algn="bl"`). */
+export interface DrawingMLReflection {
+  /** pt */
+  blur: number
+  /** pt */
+  dist: number
+  /** 0..1 at the top / bottom of the reflection */
+  startAlpha: number
+  endAlpha: number
+}
+
+/** `a:effectLst`, one field per element; a writer emits them in schema order (glow, innerShdw, outerShdw, reflection, softEdge). */
 export interface DrawingMLShape {
   geometry: DrawingMLGeometry
   fill: DrawingMLFill
   line?: DrawingMLLine
+  /** `a:outerShdw` */
   shadow?: DrawingMLShadow
+  /** `a:innerShdw` */
+  innerShadow?: DrawingMLShadow
+  glow?: DrawingMLGlow
+  /** `a:softEdge/@rad`, pt */
+  softEdge?: number
+  reflection?: DrawingMLReflection
   rotation?: number
   flipH?: boolean
   flipV?: boolean
@@ -105,7 +131,12 @@ export function toDrawingML(spec: ShapeSpec): DrawingMLShape {
       : presetGeometry(spec.preset, av)
   }
 
-  const shadow = spec.effects?.find((e) => e.kind === 'outerShadow')
+  const fx = spec.effects ?? []
+  const shadow = fx.find((e) => e.kind === 'outerShadow')
+  const inner = fx.find((e) => e.kind === 'innerShadow')
+  const glow = fx.find((e) => e.kind === 'glow')
+  const soft = fx.find((e) => e.kind === 'softEdge')
+  const refl = fx.find((e) => e.kind === 'reflection')
   return {
     geometry,
     fill: fillOf(spec.fill),
@@ -123,6 +154,14 @@ export function toDrawingML(spec: ShapeSpec): DrawingMLShape {
       : {}),
     ...(shadow && shadow.kind === 'outerShadow'
       ? { shadow: { color: shadow.color, alpha: shadow.alpha ?? 1, blur: shadow.blurRad, dist: shadow.dist, dir: shadow.dir } }
+      : {}),
+    ...(inner && inner.kind === 'innerShadow'
+      ? { innerShadow: { color: inner.color, alpha: inner.alpha ?? 1, blur: inner.blurRad, dist: inner.dist, dir: inner.dir } }
+      : {}),
+    ...(glow && glow.kind === 'glow' ? { glow: { color: glow.color, alpha: glow.alpha ?? 1, rad: glow.rad } } : {}),
+    ...(soft && soft.kind === 'softEdge' ? { softEdge: soft.rad } : {}),
+    ...(refl && refl.kind === 'reflection'
+      ? { reflection: { blur: refl.blurRad, dist: refl.dist, startAlpha: refl.startAlpha ?? 0.5, endAlpha: refl.endAlpha ?? 0 } }
       : {}),
     ...(spec.rotation ? { rotation: spec.rotation } : {}),
     ...(spec.flipH ? { flipH: true } : {}),

@@ -39,6 +39,8 @@ export {
   type DrawingMLFill,
   type DrawingMLLine,
   type DrawingMLShadow,
+  type DrawingMLGlow,
+  type DrawingMLReflection,
 } from './drawingml.js'
 export { buildFilter, type FilterResult } from './effect-svg.js'
 

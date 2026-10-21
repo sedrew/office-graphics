@@ -70,6 +70,9 @@ export interface ResolvedShadow {
 }
 
 export interface ResolvedGlow {
+  /** Solid band around the silhouette before the falloff, pt. */
+  spread: number
+  /** Falloff Gaussian σ, pt. */
   stdDev: number
   color: string
   alpha: number
