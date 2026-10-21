@@ -1603,20 +1603,11 @@ const HAND_BUILDERS: Record<Exclude<PresetName, (typeof DEF_ONLY)[number]>, Buil
     }
   },
   arc2: (i) => {
-    // DrawingML `arc` with a solid fill = a pie wedge from the ellipse centre.
+    // DrawingML `arc` with a fill: the definition's elliptical wedge (filled,
+    // unstroked) + the open arc (stroked) — PowerPoint outlines only the curve.
     // Angles here are 0 = 12 o'clock, clockwise; default 0→90° = top-right quad.
-    const cx = i.w / 2
-    const cy = i.h / 2
-    const s = adjOr(i.adj, 0, 0) * DEG
-    const e = adjOr(i.adj, 1, 90) * DEG
-    const rO = Math.min(cx, cy)
-    return {
-      ir: { kind: 'arc', w: i.w, h: i.h, cx, cy, rOuter: rO, rInner: 0, startAngle: s, endAngle: e },
-      path: annularSector({ cx, cy, rOuter: rO, rInner: 0, startAngle: s, endAngle: e }),
-      textRect: inset(i.w, i.h, 0.3),
-      width: i.w,
-      height: i.h,
-    }
+    const deg = (v: number) => (((v - 90) % 360) + 360) % 360
+    return fromDef('arc', { ...i, adj: [deg(adjOr(i.adj, 0, 0)), deg(adjOr(i.adj, 1, 90))] })
   },
   gear6: (i) => gearShape(i, 6),
   gear9: (i) => gearShape(i, 9),

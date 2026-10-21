@@ -77,11 +77,24 @@ function shade(hex: string, k: number): string {
   return `#${ch(0)}${ch(2)}${ch(4)}`
 }
 
+/**
+ * PowerPoint's dash lengths include the line caps; SVG adds a round / square
+ * cap to each end of every dash. So with those caps a dash is drawn `width`
+ * shorter and its gap `width` longer (measured: dash 8 / gap 4 at width 3,
+ * round caps — PowerPoint paints 8 / 4, plain SVG 11 / 1).
+ */
+function dashArray(stroke: Stroke): string {
+  const dash = stroke.dash!.length % 2 ? [...stroke.dash!, ...stroke.dash!] : stroke.dash!
+  const capped = stroke.cap === 'round' || stroke.cap === 'square'
+  const w = stroke.width ?? 1
+  return dash.map((v, i) => numAttr(capped ? (i % 2 ? v + w : Math.max(0, v - w)) : v)).join(' ')
+}
+
 function strokeAttrs(stroke: Stroke | null | undefined): string {
   if (!stroke) return ''
   const parts = [`stroke="${stroke.color}"`, `stroke-width="${stroke.width ?? 1}"`]
   if (stroke.alpha != null && stroke.alpha < 1) parts.push(`stroke-opacity="${stroke.alpha}"`)
-  if (stroke.dash?.length) parts.push(`stroke-dasharray="${stroke.dash.join(' ')}"`)
+  if (stroke.dash?.length) parts.push(`stroke-dasharray="${dashArray(stroke)}"`)
   if (stroke.cap) parts.push(`stroke-linecap="${stroke.cap}"`)
   if (stroke.join) parts.push(`stroke-linejoin="${stroke.join}"`)
   return ' ' + parts.join(' ')
