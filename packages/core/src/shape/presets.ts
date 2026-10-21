@@ -2883,7 +2883,7 @@ function irFromPath(cmds: PathCmd[], w: number, h: number): Shape {
  * Presets evaluated from the ECMA-376 definition (`preset-defs-data.ts`)
  * instead of a hand-written builder — the standard's guide formulas give the
  * exact geometry at any box aspect and every adjust value. After editing this
- * list run `tsx packages/shapes/tests/gen-preset-defs.ts`.
+ * list run `tsx packages/core/scripts/gen-preset-defs.ts`.
  */
 export const DEF_DRIVEN: ReadonlySet<PresetName> = new Set<PresetName>([
   // definition-only presets: lines, connectors, the open arc

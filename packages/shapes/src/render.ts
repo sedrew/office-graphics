@@ -13,9 +13,7 @@ import { resolveGeometry } from './geometry.js'
 import { buildFilter } from './effect-svg.js'
 import type { Fill, ShapeSpec, Stroke } from './spec.js'
 
-/** Default autoshape fill when a spec omits `fill`. Kept in lockstep with the
- *  test-corpus reference fill (`_deck.py` `FILL`) so bare `{preset,w,h}` stubs
- *  render the same colour PowerPoint paints in `cases/_reference.pptx`. */
+/** Default autoshape fill when a spec omits `fill`. */
 export const DEFAULT_FILL = '#CAD8EF'
 
 export interface RenderOpts {
