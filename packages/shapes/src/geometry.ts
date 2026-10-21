@@ -5,7 +5,7 @@
  * `core` corner profile; everything else is a straight pass-through to
  * `resolvePreset`.
  */
-import { resolvePreset, type ResolvedShape } from 'core/shape/index.js'
+import { resolvePreset, paintPaths, type ResolvedShape } from 'core/shape/index.js'
 import type { CornerProfile } from 'core/shape/index.js'
 import type { PathCmd, Box } from 'core/geometry/types.js'
 import { resolveEffects, type ResolvedEffects } from 'core/effect/index.js'
@@ -46,12 +46,14 @@ export function resolveGeometry(spec: ShapeSpec): ShapeGeometry {
   return { ...shape, effects: resolveEffects(spec.effects ?? []) }
 }
 
-/** `custGeom` → one path in shape units: every path list entry stretched from its own `w × h` to the box. */
+/** `custGeom` → shape units: every path list entry stretched from its own `w × h` to the box, painted per its `fill` / `stroke`. */
 function customGeometry(spec: ShapeSpec): ResolvedShape {
-  const path = spec.custom!.paths.flatMap((p) =>
-    transformPath([spec.w / (p.w || 1), 0, 0, spec.h / (p.h || 1), 0, 0], p.cmds),
-  )
-  return { path, textRect: { x: 0, y: 0, w: spec.w, h: spec.h }, width: spec.w, height: spec.h } as ResolvedShape
+  const paths = spec.custom!.paths.map((p) => ({
+    path: transformPath([spec.w / (p.w || 1), 0, 0, spec.h / (p.h || 1), 0, 0], p.cmds),
+    fill: p.fill ?? 'norm',
+    stroke: p.stroke ?? true,
+  }))
+  return { ...paintPaths(paths), textRect: { x: 0, y: 0, w: spec.w, h: spec.h }, width: spec.w, height: spec.h } as ResolvedShape
 }
 
 export const toPath = (spec: ShapeSpec): PathCmd[] => resolveGeometry(spec).path

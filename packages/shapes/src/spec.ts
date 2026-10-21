@@ -6,7 +6,7 @@
  * `preset` is a `prstGeom/@prst` subset, `adj` are the 0..1 adjust fractions,
  * omitted values fall back to PowerPoint's.
  */
-import type { PresetName } from 'core/shape/index.js'
+import type { PresetName, DefPathFill } from 'core/shape/index.js'
 import type { Effect } from 'core/effect/index.js'
 import type { PathCmd } from 'core/geometry/types.js'
 
@@ -80,5 +80,15 @@ export interface ShapeSpec {
 }
 
 export interface CustomGeometry {
-  paths: { cmds: PathCmd[]; w: number; h: number }[]
+  paths: CustomPath[]
+}
+
+export interface CustomPath {
+  cmds: PathCmd[]
+  w: number
+  h: number
+  /** `a:path/@fill`: `norm` (default) filled, `none` stroke-only detail, `lighten*` / `darken*` a shaded face. */
+  fill?: DefPathFill
+  /** `a:path/@stroke`. Default true. */
+  stroke?: boolean
 }

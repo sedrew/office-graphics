@@ -22,6 +22,7 @@ export type {
   Stroke,
   Effect,
   CustomGeometry,
+  CustomPath,
 } from './spec.js'
 
 export {

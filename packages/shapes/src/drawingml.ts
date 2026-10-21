@@ -21,14 +21,14 @@
 import { presetAdjToOoxml } from 'core/shape/index.js'
 import { toD } from 'core/path/to-d.js'
 import { arcsToCubics } from 'core/path/ops.js'
-import type { Fill, ShapeSpec } from './spec.js'
+import type { CustomPath, Fill, ShapeSpec } from './spec.js'
 import { resolveGeometry } from './geometry.js'
 import { DEFAULT_FILL } from './render.js'
 
 export type DrawingMLGeometry =
   | { preset: string; av?: Record<string, number> }
   /** `custGeom`: each path in its own `w × h` space (SVG `d`), stretched to the shape box. */
-  | { custom: { d: string; w: number; h: number }[] }
+  | { custom: { d: string; w: number; h: number; fill?: CustomPath['fill']; stroke?: false }[] }
 
 export type DrawingMLFill =
   | { type: 'none' }
@@ -117,7 +117,15 @@ export function toDrawingML(spec: ShapeSpec): DrawingMLShape {
   const cs = spec.cornerStyle
   const presetCorners = !cs || cs === 'round' || (cs === 'snip' && spec.preset.startsWith('snip'))
   if (spec.custom) {
-    geometry = { custom: spec.custom.paths.map((p) => ({ d: toD(arcsToCubics(p.cmds)), w: p.w, h: p.h })) }
+    geometry = {
+      custom: spec.custom.paths.map((p) => ({
+        d: toD(arcsToCubics(p.cmds)),
+        w: p.w,
+        h: p.h,
+        ...(p.fill && p.fill !== 'norm' ? { fill: p.fill } : {}),
+        ...(p.stroke === false ? { stroke: false as const } : {}),
+      })),
+    }
   } else if (CORNER_PRESETS.has(spec.preset) && !presetCorners && cs !== 'sharp') {
     // smooth / squircle / scoop corners have no preset guide — the exact outline
     geometry = { custom: [{ d: toD(arcsToCubics(resolveGeometry(spec).path)), w: spec.w, h: spec.h }] }

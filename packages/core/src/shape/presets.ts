@@ -16,7 +16,7 @@ import { emitRoundedRectPath, uniformCorners, type CornerSpec, type Corners4 } f
 import { annularSector, polar } from './annular.js'
 import type { Shape } from './ir.js'
 import { shapeToPath } from './render/path.js'
-import { evalPresetDef, presetDefDefaults } from './preset-def.js'
+import { evalPresetDef, presetDefDefaults, type EvaluatedPath } from './preset-def.js'
 import { PRESET_DEFS } from './preset-defs-data.js'
 
 export interface PresetInput {
@@ -3178,13 +3178,18 @@ function adjToGuides(name: string, adj: readonly (number | null | undefined)[] |
   return out
 }
 
-function fromDef(name: PresetName, inp: PresetInput): RawShape {
-  const def = PRESET_DEFS[name]
-  const adj = adjToGuides(name, inp.adj) ?? {}
-  const ev = evalPresetDef(def, { w: inp.w, h: inp.h, adj })
-  const norm = ev.paths.filter((p) => p.fill === 'norm')
-  const details = ev.paths.filter((p) => p.fill === 'none').flatMap((p) => p.path)
-  const shades = ev.paths
+/**
+ * DrawingML path list (`a:pathLst`, each path with its `@fill` / `@stroke`)
+ * → the painted parts of a shape: `norm` paths are the silhouette, `none`
+ * paths stroke-only `details`, `lighten*` / `darken*` paths `shades`. Shared
+ * by the evaluated presets and by `custGeom` (shapes' `custom`).
+ */
+export function paintPaths(
+  paths: readonly EvaluatedPath[],
+): Pick<ResolvedShape, 'path' | 'shades' | 'details' | 'paint'> {
+  const norm = paths.filter((p) => p.fill === 'norm')
+  const details = paths.filter((p) => p.fill === 'none').flatMap((p) => p.path)
+  const shades = paths
     .filter((p) => p.fill !== 'norm' && p.fill !== 'none')
     .map((p) => ({
       path: p.path,
@@ -3200,13 +3205,17 @@ function fromDef(name: PresetName, inp: PresetInput): RawShape {
       : undefined
   return {
     path,
-    textRect: ev.textRect,
-    width: inp.w,
-    height: inp.h,
     ...(shades.length ? { shades } : {}),
     ...(norm.length && details.length ? { details } : {}),
     ...(paint ? { paint } : {}),
   }
+}
+
+function fromDef(name: PresetName, inp: PresetInput): RawShape {
+  const def = PRESET_DEFS[name]
+  const adj = adjToGuides(name, inp.adj) ?? {}
+  const ev = evalPresetDef(def, { w: inp.w, h: inp.h, adj })
+  return { ...paintPaths(ev.paths), textRect: ev.textRect, width: inp.w, height: inp.h }
 }
 
 export function resolvePreset(name: PresetName, inp: PresetInput): ResolvedShape {

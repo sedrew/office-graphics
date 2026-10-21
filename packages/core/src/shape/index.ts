@@ -46,6 +46,7 @@ export {
   resolvePreset,
   presetAdjToOoxml,
   presetVisualBox,
+  paintPaths,
   PRESET_NAMES,
   type PresetName,
   type PresetInput,
