@@ -8,6 +8,7 @@
  */
 import { toD } from 'core/path/to-d.js'
 import { pathBBox } from 'core/path/ops.js'
+import { svgDashLengths } from 'core/shape/dash.js'
 import type { Box } from 'core/geometry/types.js'
 import { resolveGeometry } from './geometry.js'
 import { buildFilter } from './effect-svg.js'
@@ -78,23 +79,20 @@ function shade(hex: string, k: number): string {
 }
 
 /**
- * PowerPoint's dash lengths include the line caps; SVG adds a round / square
- * cap to each end of every dash. So with those caps a dash is drawn `width`
- * shorter and its gap `width` longer (measured: dash 8 / gap 4 at width 3,
- * round caps — PowerPoint paints 8 / 4, plain SVG 11 / 1).
+ * `stroke-dasharray` for a spec stroke: PowerPoint's dash lengths include the
+ * caps (SVG adds them), and no entry is ever 0 — svg-to-pdfkit / pdfkit reject
+ * a 0-length dash (a round-cap dot). See `core/shape/dash.ts`. '' = solid.
  */
 function dashArray(stroke: Stroke): string {
-  const dash = stroke.dash!.length % 2 ? [...stroke.dash!, ...stroke.dash!] : stroke.dash!
-  const capped = stroke.cap === 'round' || stroke.cap === 'square'
-  const w = stroke.width ?? 1
-  return dash.map((v, i) => numAttr(capped ? (i % 2 ? v + w : Math.max(0, v - w)) : v)).join(' ')
+  return svgDashLengths(stroke.dash!, stroke.width ?? 1, stroke.cap).map(numAttr).join(' ')
 }
 
 function strokeAttrs(stroke: Stroke | null | undefined): string {
   if (!stroke) return ''
   const parts = [`stroke="${stroke.color}"`, `stroke-width="${stroke.width ?? 1}"`]
   if (stroke.alpha != null && stroke.alpha < 1) parts.push(`stroke-opacity="${stroke.alpha}"`)
-  if (stroke.dash?.length) parts.push(`stroke-dasharray="${dashArray(stroke)}"`)
+  const dash = stroke.dash?.length ? dashArray(stroke) : ''
+  if (dash) parts.push(`stroke-dasharray="${dash}"`)
   if (stroke.cap) parts.push(`stroke-linecap="${stroke.cap}"`)
   if (stroke.join) parts.push(`stroke-linejoin="${stroke.join}"`)
   return ' ' + parts.join(' ')

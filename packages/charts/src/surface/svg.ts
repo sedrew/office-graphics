@@ -18,6 +18,7 @@ import type {
   Transform,
 } from './types.js'
 import { num, pathToD } from './path.js'
+import { positiveDashArray } from 'core/shape/dash.js'
 
 function esc(s: string): string {
   return s
@@ -123,7 +124,9 @@ export class SvgSurface implements Surface {
           (s.paint.alpha != null ? ` stroke-opacity="${num(s.paint.alpha)}"` : '')
         : ` stroke="${this.gradRef(s.paint)}"`
     a += ` stroke-width="${num(s.width)}"`
-    if (s.dash && s.dash.length) a += ` stroke-dasharray="${s.dash.map(num).join(',')}"`
+    // never a 0-length entry: svg-to-pdfkit / pdfkit reject one (core/shape/dash.ts)
+    const dash = s.dash && s.dash.length ? positiveDashArray(s.dash) : []
+    if (dash.length) a += ` stroke-dasharray="${dash.map(num).join(',')}"`
     if (s.cap) a += ` stroke-linecap="${s.cap}"`
     if (s.join) a += ` stroke-linejoin="${s.join}"`
     return a
