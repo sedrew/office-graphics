@@ -62,7 +62,15 @@ export {
 // Re-export the low-level preset table so callers can reach presets the
 // friendly builders don't cover yet, plus the shared `PathCmd[] → d`
 // serialiser (`toD`).
-export { resolvePreset, presetAdjToOoxml, PRESET_NAMES } from 'core/shape/index.js'
+export {
+  resolvePreset,
+  presetAdjToOoxml,
+  PRESET_NAMES,
+  presetAngleSlots,
+  adjFromDrawingMLAngles,
+  adjToDrawingMLAngles,
+  type AdjAngleOrigin,
+} from 'core/shape/index.js'
 export { fromD } from 'core/path/index.js'
 export { toD } from 'core/path/to-d.js'
 // Shape IR → render targets (independent — importing one doesn't pull the other)
