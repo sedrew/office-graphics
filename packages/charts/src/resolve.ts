@@ -8,7 +8,7 @@
  * series (name + color + values) and legend entries. Scales, per-point overrides
  * and per-plot geometry inputs are added by later milestones.
  */
-import type { Bar3DPlot, OfPiePlot, StockPlot, SurfacePlot, ChartSpec, DataLabels, ErrorBars, LayoutModes, Marker, Plot, Series, ShapeProps, TextProps, Trendline } from './spec.js'
+import type { Area3DPlot, Bar3DPlot, Line3DPlot, OfPiePlot, StockPlot, SurfacePlot, ChartSpec, DataLabels, ErrorBars, LayoutModes, Marker, Plot, Series, ShapeProps, TextProps, Trendline } from './spec.js'
 import { DEFAULTS } from './spec.js'
 import type { ChartTheme } from './theme.js'
 import { DEFAULT_THEME, resolveColor, seriesColor, shift } from './theme.js'
@@ -216,6 +216,8 @@ export interface ChartModel {
     gapDepth: number
     /** `c:bar3DChart/c:shape`. */
     shape: 'box' | 'cylinder' | 'cone' | 'coneToMax' | 'pyramid' | 'pyramidToMax'
+    /** Which 3-D plot: `bar3D`, `area3D` or `line3D`. */
+    kind: 'bar' | 'area' | 'line'
   } | null
   /** A 3-D chart's floor / side wall / back wall paint (`spPr`); null = the default (unfilled). */
   walls: Record<'floor' | 'side' | 'back', { fill: Paint | null; stroke: Stroke | null } | null>
@@ -338,9 +340,13 @@ function flatten3D(specIn: ChartSpec): { spec: ChartSpec; threeD: ChartModel['th
         },
       }
     : specIn
-  const b3 = spec.plotArea.plots.find((p): p is Bar3DPlot => p.type === 'bar3D')
+  const b3 = spec.plotArea.plots.find((p): p is Bar3DPlot | Area3DPlot | Line3DPlot => p.type === 'bar3D' || p.type === 'area3D' || p.type === 'line3D')
   if (!b3) return { spec, threeD: null, stock, surf }
   const plots = spec.plotArea.plots.map((p): Plot => {
+    if (p.type === 'area3D' || p.type === 'line3D') {
+      const { gapDepth: _g, ...rest } = p
+      return p.type === 'area3D' ? { ...(rest as Omit<Area3DPlot, 'type' | 'gapDepth'>), type: 'area' } : { ...(rest as Omit<Line3DPlot, 'type' | 'gapDepth'>), type: 'line' }
+    }
     if (p.type !== 'bar3D') return p
     const { gapDepth: _g, shape: _s, ...rest } = p
     return { ...rest, type: 'bar' }
@@ -357,7 +363,8 @@ function flatten3D(specIn: ChartSpec): { spec: ChartSpec; threeD: ChartModel['th
       rAngAx: v.rAngAx ?? false,
       depthPercent: v.depthPercent ?? 100,
       gapDepth: b3.gapDepth ?? DEFAULTS.gapDepth,
-      shape: b3.shape ?? 'box',
+      shape: (b3.type === 'bar3D' && b3.shape) || 'box',
+      kind: b3.type === 'bar3D' ? 'bar' : b3.type === 'area3D' ? 'area' : 'line',
     },
   }
 }
@@ -720,7 +727,8 @@ export function resolveChart(
     const pos = spec.legend.position ?? 'b'
     // a filled radar is an area: PowerPoint keys it with a box, like bars
     const filledRadar = plot.type === 'radar' && plot.radarStyle === 'filled'
-    const marker: 'box' | 'line' = plotKind === 'line' || (plotKind === 'radar' && !filledRadar) ? 'line' : 'box'
+    // a 3-D line is a ribbon: keyed with a box, like an area (PowerPoint 16.93)
+    const marker: 'box' | 'line' = (plotKind === 'line' && !threeD) || (plotKind === 'radar' && !filledRadar) ? 'line' : 'box'
     const entries: LegendEntry[] =
       plotKind === 'pie' || plotKind === 'doughnut'
         ? categories.flatMap((c, i): LegendEntry[] => {

@@ -499,7 +499,25 @@ export interface RadarPlot extends PlotBase {
   series: Series[]
 }
 
-export type Plot = BarPlot | Bar3DPlot | StockPlot | SurfacePlot | LinePlot | AreaPlot | PiePlot | OfPiePlot | ScatterPlot | RadarPlot
+/**
+ * `c:area3DChart` — areas as slabs, seen as `ChartSpec.view3D`: `standard`
+ * puts each series in its own row in depth (first series in front, names on
+ * the series axis), stacked groupings stack the slabs in one row.
+ */
+export interface Area3DPlot extends Omit<AreaPlot, 'type'> {
+  type: 'area3D'
+  /** `c:gapDepth` %, default 150. */
+  gapDepth?: number
+}
+
+/** `c:line3DChart` — each series a ribbon in its own row in depth: the ribbon takes the series' fill, its edge the series' line. */
+export interface Line3DPlot extends Omit<LinePlot, 'type'> {
+  type: 'line3D'
+  /** `c:gapDepth` %, default 150. */
+  gapDepth?: number
+}
+
+export type Plot = BarPlot | Bar3DPlot | StockPlot | SurfacePlot | LinePlot | AreaPlot | Area3DPlot | Line3DPlot | PiePlot | OfPiePlot | ScatterPlot | RadarPlot
 
 // ── axes (c:catAx | c:valAx | c:dateAx | c:serAx) ──────────
 

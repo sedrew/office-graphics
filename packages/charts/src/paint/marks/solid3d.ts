@@ -135,7 +135,7 @@ export function drawSolid(surface: Surface, proj: Projection3D, sd: Solid, round
 }
 
 /** The unit normal of a planar quad (or a triangle given as a quad), pointing away from `inside`. */
-function outward(q: Vec3[], inside: Vec3): Vec3 {
+export function outward(q: Vec3[], inside: Vec3): Vec3 {
   // the diagonals: still a valid plane when two corners meet (a face ending in the apex)
   const u: Vec3 = [q[2][0] - q[0][0], q[2][1] - q[0][1], q[2][2] - q[0][2]]
   const v: Vec3 = [q[3][0] - q[1][0], q[3][1] - q[1][1], q[3][2] - q[1][2]]

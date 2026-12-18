@@ -19,15 +19,15 @@ TODO в коде и сверке с типами / рендером (`charts/src
 |---|---|---|---|---|
 | 1.1 ✅ | Горизонтальные объёмные полосы (`bar3DChart` `barDir="bar"`) — рисуются плоскими | `paint/marks/bar3d.ts`, `cube3d.ts` | M | P1 |
 | 1.2 ✅ | Формы столбцов `shape` = `cylinder` `cone` `coneToMax` `pyramid` `pyramidToMax` (уровень группы и `ser/shape`) — рисуются параллелепипедами | `bar3d.ts`, `cube3d.ts`, `spec.ts` (`Series.shape`) | M–L | P1 |
-| 1.3 | `area3DChart` (`standard` / `stacked` / `percentStacked`) — эталоны сняты, рендера нет | новый mark, `spec.ts` | L | P1 |
-| 1.4 | `line3DChart` — лента в глубину | новый mark | L | P1 |
+| 1.3 ✅ | `area3DChart` (`standard` / `stacked` / `percentStacked`) — эталоны сняты, рендера нет | новый mark, `spec.ts` | L | P1 |
+| 1.4 ✅ | `line3DChart` — лента в глубину | новый mark | L | P1 |
 | 1.5 ✅ | `grouping="standard"` у `bar3D` — уже реализован (ряды в глубину); запись в спеке устарела | `bar3d.ts` | — | — |
 | 1.6 | Перспектива `pie3DChart` (по умолчанию 30 → 76–95 %), затенение верха по наклону, подписи круговой 3D (bestFit) | `core/geometry/pie3d.ts`, `pie3d.ts` | L | P1 |
 | 1.7 | Перспектива декартовых 3D — правило положения камеры приближённое (≈4 pt) | `core/geometry/view3d.ts` | L | P3 |
 | 1.8 | Раскладка 3D: куб крупнее, передняя кромка пола с делениями, подписи вплотную | `bar3d.ts`, `cube3d.ts` | M | P1 |
 | 1.9 ✅ | `floor` / `sideWall` / `backWall`: `spPr` (заливка, линия), `thickness`, `pictureOptions` | `spec.ts`, `cube3d.ts` | M | P1 |
 | 1.10 | `view3D/hPercent` (высота 3D-области, автомасштаб) | `view3d.ts` | M | P2 |
-| 1.11 | `gapDepth` у `line3D` / `area3D` | зависит от 1.3–1.4 | S | P1 |
+| 1.11 ✅ | `gapDepth` у `line3D` / `area3D` | зависит от 1.3–1.4 | S | P1 |
 | 1.12 | `serAx` у линий / областей / поверхности; `serAx/tickLblSkip`, `tickMarkSkip` | `resolve-axes.ts`, `cube3d.ts` | M | P2 |
 | 1.13 | Поверхность: автошаг полос как у PowerPoint, свет, пустые значки легенды у каркаса (74 % / 35 %) | `paint/marks/surface.ts` | M | P2 |
 | 1.14 | `bubble3D`, `showNegBubbles` (группа и `dPt`) | `line.ts` (scatter/bubble) | M | P3 |

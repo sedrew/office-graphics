@@ -40,6 +40,7 @@ import type { DataLabels } from '../spec.js'
 import { drawPie } from './marks/pie.js'
 import { drawPie3D } from './marks/pie3d.js'
 import { drawBar3D } from './marks/bar3d.js'
+import { drawArea3D } from './marks/area3d.js'
 import { drawOfPie } from './marks/ofpie.js'
 import { KEY, KEY_INSET } from './parts/legend.js'
 import { drawSurface } from './marks/surface.js'
@@ -410,7 +411,8 @@ export function paintChart(model: ChartModel, surface: Surface, ctxIn: PaintCtx)
 
   // ── 3-D columns and bars ────────────────────────────────
   else if (model.threeD && model.axes.value && model.axes.category && model.plots.length > 0) {
-    drawBar3D(model, surface, plotArea, ctx.measure)
+    if (model.threeD.kind === 'bar') drawBar3D(model, surface, plotArea, ctx.measure)
+    else drawArea3D(model, surface, plotArea, ctx.measure)
   }
 
   // ── surfaces (mesh over categories × series) ───────────
