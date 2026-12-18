@@ -244,9 +244,9 @@ SVG-поверхностью.
 | `view3D` | `rotX` `rotY` `rAngAx` `perspective` `depthPercent` `hPercent` | 🟡 | Декартовы: `rAngAx` и `perspective` 0 — точно (≈ 1 pt), перспектива — камера с точной ориентацией и приближённым расстоянием (≈ 4 pt при виде по умолчанию); `depthPercent` ✅; `hPercent` ❌. Круговая: без перспективы |
 | `floor`, `sideWall`, `backWall` | | 🟡 | Рисуются контур пола и сетка на стенках; заливка и линии стенок (`spPr`) не поддерживаются |
 | `varyColors` у `barChart` / `lineChart` / `radarChart` | `CT_Boolean` | ✅ | Только при одном ряде (MS-OI29500): легенда по категориям, точки без своей заливки — цвета палитры по кругу; при линии тренда PowerPoint его не применяет (замер). У точечных / пузырьковых — нет; смена символа маркера по точкам — нет |
-| `barChart/serLines` | `CT_ChartLines` (несколько) | ❌ | Линии рядов между накопленными столбцами (`grouping` `stacked`/`percentStacked`) |
-| `lineChart/hiLowLines`, `lineChart/upDownBars` |  | ❌ | Есть у любого `lineChart`, не только у `stockChart` |
-| `lineChart/dropLines`, `line3DChart/dropLines`, `areaChart/dropLines`, `area3DChart/dropLines`, `stockChart/dropLines` |  | ❌ | Линии проекции точки на ось категорий (в таблице есть в «Рядах», но это свойство группы, а не ряда) |
+| `barChart/serLines` | `CT_ChartLines` (несколько) | ✅ | Линии рядов между накопленными столбцами и полосами (`stacked`/`percentStacked`; у `clustered` игнорируются): от края сегмента ряда через зазор к тому же ряду следующей категории — совпадает с PowerPoint 16.93 |
+| `lineChart/hiLowLines`, `lineChart/upDownBars` |  | ✅ | У любого `lineChart`: линия от максимума всех рядов к минимуму; прямоугольник от первого ряда к последнему (белый вверх, #3F3F3F вниз, как у биржевой). Порядок по замеру: линии под рядами, прямоугольники — поверх |
+| `lineChart/dropLines`, `line3DChart/dropLines`, `areaChart/dropLines`, `area3DChart/dropLines`, `stockChart/dropLines` |  | 🟡 | 2D (`line`, `area`, `stock`) ✅: от каждой точки (у накопления — верх) до оси категорий, чёрные 0,75 pt; у области — поверх заливки (замер). 3D — нет |
 | `line3DChart/gapDepth`, `area3DChart/gapDepth` | 0–500 % | ❌ |  |
 | `bar3DChart/gapWidth` | 0–500 %, 150 | 🟡 | Проверить учёт в 3D |
 | `scatterChart/scatterStyle` `none` |  | — | Office не открывает такой файл; `smooth`/`line`/`marker` = `smoothMarker`/`lineMarker` с выключенными маркерами или линиями (§3) |
@@ -298,7 +298,7 @@ PowerPoint вставляет 3D-область картинкой, поэтом
 | `errBars` | ✅ | Планки погрешностей (93 %): засечки 4,5 pt, ось расширяется под концы планок |
 | `hiLowLines`, `upDownBars` | ✅ | У биржевых |
 | `serLines` | ✅ | У вторичной круговой |
-| `dropLines` | ❌ | |
+| `dropLines` | ✅ | Свойство группы — см. «Типы диаграмм» (2D) |
 | `dPt/marker` | ❌ | Свой маркер отдельной точки (символ, размер, заливка) |
 | `dPt/invertIfNegative` | ❌ |  |
 | `dPt/bubble3D` | ❌ |  |

@@ -37,9 +37,9 @@ TODO в коде и сверке с типами / рендером (`charts/src
 
 | # | Что отсутствует | Где | Сложн. | Приор. |
 |---|---|---|---|---|
-| 2.1 | `lineChart/hiLowLines`, `lineChart/upDownBars` — есть только у `stockChart` | `spec.ts` (`LinePlot`), `paint/marks/line.ts` (переиспользовать stock) | S–M | P2 |
-| 2.2 | `dropLines` (`lineChart`, `areaChart`, `stockChart`, 3D) | `spec.ts`, `line.ts`, `area` | S | P2 |
-| 2.3 | `barChart/serLines` — линии рядов между накопленными столбцами | `spec.ts`, `bar.ts` | S–M | P2 |
+| 2.1 ✅ | `lineChart/hiLowLines`, `lineChart/upDownBars` — есть только у `stockChart` | `spec.ts` (`LinePlot`), `paint/marks/line.ts` (переиспользовать stock) | S–M | P2 |
+| 2.2 ✅ | `dropLines` (`lineChart`, `areaChart`, `stockChart`, 3D) | `spec.ts`, `line.ts`, `area` | S | P2 |
+| 2.3 ✅ | `barChart/serLines` — линии рядов между накопленными столбцами | `spec.ts`, `bar.ts` | S–M | P2 |
 | 2.4 | `stockChart` с объёмом (вторая ось), маркер закрытия `dot` | `line.ts` / stock | M | P3 |
 | 2.5 | Узор (`pattFill`) на линиях диаграмм | `surface/paint-svg.ts` | S–M | P3 |
 

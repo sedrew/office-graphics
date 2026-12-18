@@ -359,6 +359,8 @@ export interface BarPlot extends PlotBase {
   /** `c:overlap` %, default -27 (clustered) / 100 (stacked). */
   overlap?: number
   series: Series[]
+  /** `c:serLines` — stacked bars only: each series' end joined across the gap to the next category's. Absent = none. */
+  serLines?: Line
 }
 
 /**
@@ -385,7 +387,16 @@ export interface StockPlot extends PlotBase {
   /** `c:hiLowLines` — a line from each category's high to its low. Absent = none. */
   hiLowLines?: Line
   /** `c:upDownBars` — open → close boxes (needs open + close). Absent = none. */
-  upDownBars?: { gapWidth?: number; upBars?: ShapeProps; downBars?: ShapeProps }
+  upDownBars?: UpDownBars
+  /** `c:dropLines` — from each point down to the category axis. Absent = none. */
+  dropLines?: Line
+}
+
+/** `c:upDownBars`: `gapWidth` %, default 150; up bars default white, down bars #3F3F3F, both black-edged. */
+export interface UpDownBars {
+  gapWidth?: number
+  upBars?: ShapeProps
+  downBars?: ShapeProps
 }
 
 export interface LinePlot extends PlotBase {
@@ -394,12 +405,20 @@ export interface LinePlot extends PlotBase {
   marker?: boolean
   smooth?: boolean
   series: Series[]
+  /** `c:hiLowLines` — per category, from the highest to the lowest point of all series. Absent = none. */
+  hiLowLines?: Line
+  /** `c:upDownBars` — per category, a box from the FIRST series' point to the LAST's. Absent = none. */
+  upDownBars?: UpDownBars
+  /** `c:dropLines` — from each point down to the category axis. Absent = none. */
+  dropLines?: Line
 }
 
 export interface AreaPlot extends PlotBase {
   type: 'area'
   grouping: GroupingLine
   series: Series[]
+  /** `c:dropLines` — from each point (the stacked top) down to the category axis. Absent = none. */
+  dropLines?: Line
 }
 
 export interface PiePlot extends PlotBase {

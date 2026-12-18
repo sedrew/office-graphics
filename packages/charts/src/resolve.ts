@@ -94,6 +94,8 @@ export interface ResolvedPlot {
     gapWidth: number
     overlap: number
     dLbls: DataLabels | null
+    /** `c:serLines` (stacked only); null = none. */
+    serLines: Stroke | null
   }
   line?: {
     grouping: 'standard' | 'stacked' | 'percentStacked'
@@ -104,6 +106,12 @@ export interface ResolvedPlot {
   area?: {
     grouping: 'standard' | 'stacked' | 'percentStacked'
     dLbls: DataLabels | null
+  }
+  /** Group lines of a line / area plot (`c:hiLowLines`, `c:upDownBars`, `c:dropLines`); absent = none. */
+  lines?: {
+    hiLow: Stroke | null
+    upDown: NonNullable<ChartModel['stock']>['upDownBars']
+    drop: Stroke | null
   }
 }
 
@@ -165,6 +173,8 @@ export interface ChartModel {
     gapWidth: number
     overlap: number
     dLbls: DataLabels | null
+    /** `c:serLines` (stacked only); null = none. */
+    serLines: Stroke | null
   } | null
   /** Pie/doughnut geometry inputs. `model.series` holds the ring(s): 1 for a
    *  pie / single-ring doughnut, N (inner→outer) for a multi-ring doughnut. */
@@ -498,6 +508,7 @@ export function resolveChart(
             p.overlap ??
             (p.grouping === 'clustered' ? DEFAULTS.overlapClustered : DEFAULTS.overlapStacked),
           dLbls: p.dLbls ?? null,
+          serLines: serLinesOf(p, theme),
         }
       else if (p.type === 'line')
         rp.line = {
@@ -508,6 +519,8 @@ export function resolveChart(
         }
       else
         rp.area = { grouping: p.grouping, dLbls: p.dLbls ?? null }
+      const gl = groupLines(p, theme)
+      if (gl) rp.lines = gl
       plots.push(rp)
     }
 
@@ -567,6 +580,7 @@ export function resolveChart(
         plot.overlap ??
         (plot.grouping === 'clustered' ? DEFAULTS.overlapClustered : DEFAULTS.overlapStacked),
       dLbls: plot.dLbls ?? null,
+      serLines: serLinesOf(plot, theme),
     }
   }
 
@@ -879,6 +893,24 @@ function surfaceBands(sm: NonNullable<ChartModel['surface']>, value: ResolvedAxe
     marker: 'box' as const,
   }))
 }
+
+/** A line / area plot's group lines; null when it has none. Styled like the stock chart's. */
+function groupLines(p: Plot, theme: ChartTheme): ResolvedPlot['lines'] | null {
+  if (p.type !== 'line' && p.type !== 'area') return null
+  const hiLowLines = p.type === 'line' ? p.hiLowLines : undefined
+  const upDownBars = p.type === 'line' ? p.upDownBars : undefined
+  if (!hiLowLines && !upDownBars && !p.dropLines) return null
+  const st = resolveStock({ type: 'stock', series: [], hiLowLines, upDownBars }, theme)
+  return { hiLow: st.hiLowLines, upDown: st.upDownBars, drop: p.dropLines ? (resolveLine(p.dropLines, '#000000', theme) ?? GROUP_LINE) : null }
+}
+
+/** `c:barChart/c:serLines` — drawn for stacked / 100 % stacked bars only (ECMA-376 21.2.2.183). */
+function serLinesOf(p: { grouping: string; serLines?: ShapeProps['line'] }, theme: ChartTheme): Stroke | null {
+  if (!p.serLines || p.serLines === 'none' || (p.grouping !== 'stacked' && p.grouping !== 'percentStacked')) return null
+  return resolveLine(p.serLines, '#000000', theme) ?? GROUP_LINE
+}
+
+const GROUP_LINE: Stroke = { paint: { kind: 'solid', color: '#000000' }, width: 0.75 }
 
 /** PowerPoint's built-in stock styling: black 0.75 pt high-low lines; white up bars and #3F3F3F down bars, black-edged. */
 function resolveStock(p: StockPlot, theme: ChartTheme): NonNullable<ChartModel['stock']> {

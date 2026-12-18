@@ -44,16 +44,22 @@ describe('title spPr', () => {
     expect(b.stroke?.toUpperCase()).toBe('#C00000')
     expect(b.h).toBeCloseTo(21.72, 1) // 1.3 × 14.4 + 3
     expect(b.y).toBeCloseTo(r.layout!.title!.y, 3)
-    // centred on the text: the box's centre is the title's centre
+    // centred on the text: "Sales" at 14.4 pt (mock advance 0.5 em) = 36 wide → 43.2 (PowerPoint, Unifont: 43.125)
     const t = r.layout!.title!
     expect(b.x + b.w / 2).toBeCloseTo(t.x + t.w / 2, 3)
-    expect(b.w).toBeCloseTo(t.w + 7.2, 3)
+    expect(b.w).toBeCloseTo(36 + 7.2, 3)
     // drawn before (under) the text
     const g = layer(r.svg, 'title')
     expect(g.indexOf('<rect')).toBeLessThan(g.indexOf('<text'))
   })
   test('fill "none" and no line → no box', () => {
     expect(rects(layer(render(base({ title: { text: 'Sales', spPr: { fill: 'none' } } })).svg, 'title'))).toHaveLength(0)
+  })
+  test('left-aligned title: the box hugs the text at the left', () => {
+    const r = render(base({ title: { text: 'Sales', align: 'l', spPr: { line: { color: '#C00000' } } } }))
+    const [b] = rects(layer(r.svg, 'title'))
+    expect(b.w).toBeCloseTo(43.2, 3)
+    expect(b.x).toBeLessThan(20)
   })
 })
 

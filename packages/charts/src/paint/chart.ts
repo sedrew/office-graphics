@@ -467,12 +467,21 @@ export function paintChart(model: ChartModel, surface: Surface, ctxIn: PaintCtx)
         const base = Math.max(plotArea.y, Math.min(plotArea.y + plotArea.h, scale(cross)))
         const rects =
           rp.kind === 'bar' ? drawColBarPlot(surface, plotArea, rp, scale, axis, ctx.measure, model.theme, ctx.dump, base, cross) : null
+        // group lines (`c:dropLines`, `c:hiLowLines`, `c:upDownBars`): PowerPoint 16.93
+        // draws a line chart's drop / high-low lines under the series and its up / down
+        // bars over them; an area's drop lines over the areas
+        const groupRows =
+          rp.lines && (rp.kind === 'line' || rp.kind === 'area') ? stackLines(rp.series, (rp.line ?? rp.area)!.grouping, model.dispBlanksAs) : null
+        const group = (over: boolean) =>
+          groupRows && drawGroupLines(surface, rp.lines!, groupRows, anchors, band.step, scale, base, over, rp.kind === 'area')
+        group(false)
         if (rp.kind === 'line')
           drawColLinePlot(surface, plotArea, rp, scale, anchors, model.dispBlanksAs, model.theme, axis, ctx.measure, cat.time?.filled)
         else if (rp.kind === 'area') {
           drawColAreaPlot(surface, plotArea, rp, scale, anchors, model.dispBlanksAs, base, cat.time?.filled)
           drawAreaLabels(surface, rp, scale, anchors, model.dispBlanksAs, base, model.theme, axis, ctx.measure)
         }
+        group(true)
         // trendlines + error bars: x = category number 1…n
         const step = anchors.length > 1 ? anchors[1] - anchors[0] : 0
         const px = (x: number, v: number) => ({ x: anchors[0] + (x - 1) * step, y: scale(v) })
@@ -538,7 +547,11 @@ export function paintChart(model: ChartModel, surface: Surface, ctxIn: PaintCtx)
         if (tbox) {
           const band = titleBand(fs) + (titleMeasured.lines - 1) * 1.3 * fs
           const y = titleBox ? titleBox.y : at.y - (band - titleMeasured.h) / 2
-          paintPartBox(surface, { x: at.x - TITLE_INSET, y, w: titleMeasured.w + 2 * TITLE_INSET, h: band }, tbox)
+          // an aligned block is as wide as the strip: box the text itself
+          const tw = Math.min(titleMeasured.w, ctx.measure(model.title!.runs, { maxWidth: titleMeasured.w, wrap: true }).w)
+          const al = model.title!.align
+          const x = at.x + (al === 'l' ? 0 : al === 'r' ? titleMeasured.w - tw : (titleMeasured.w - tw) / 2)
+          paintPartBox(surface, { x: x - TITLE_INSET, y, w: tw + 2 * TITLE_INSET, h: band }, tbox)
         }
         surface.text(titleMeasured.layout, at, undefined, { role: 'title' })
       })
@@ -793,6 +806,7 @@ function drawColBarPlot(
     // bar below the crossing value — all of them when it crosses at the maximum)
     inverted: (r) => !!rp.series[r.series]?.invertIfNegative && (grouping === 'clustered' ? r.value < cross : r.value < 0),
   })
+  if (b.serLines) drawSerLines(surface, rects, 'col', b.serLines)
   if (dump) {
     dump.bars = (dump.bars ?? []).concat(
       rects.map((r) => ({
@@ -908,6 +922,44 @@ function drawStock(
     if (st.upDownBars && o != null && c != null && o !== c) {
       const w = step / (1 + st.upDownBars.gapWidth / 100)
       const look = c > o ? st.upDownBars.up : st.upDownBars.down
+      const y0 = scale(Math.max(o, c))
+      surface.rect({ x: x - w / 2, y: y0, w, h: scale(Math.min(o, c)) - y0 }, { fill: look.fill ?? undefined, stroke: look.stroke ?? undefined })
+    }
+  })
+}
+
+/**
+ * A line / area plot's group lines over its plotted (stacked) values:
+ * drop lines from every point to the category axis (`base`), a high-low line
+ * per category from the highest point of all series to the lowest, and an
+ * up / down box from the first series' point to the last series'. `over`:
+ * the pass after the series (up / down bars; an area's drop lines).
+ */
+function drawGroupLines(
+  surface: Surface,
+  gl: NonNullable<ResolvedPlot['lines']>,
+  rows: (number | null)[][],
+  anchors: number[],
+  step: number,
+  scale: (v: number) => number,
+  base: number,
+  over: boolean,
+  area: boolean,
+): void {
+  if (gl.drop && over === area)
+    for (const row of rows)
+      anchors.forEach((x, i) => {
+        const v = row[i]
+        if (v != null) surface.line({ x, y: scale(v) }, { x, y: base }, gl.drop!)
+      })
+  anchors.forEach((x, i) => {
+    const vs = rows.map((r) => r[i]).filter((v): v is number => v != null)
+    if (gl.hiLow && !over && vs.length > 1) surface.line({ x, y: scale(Math.max(...vs)) }, { x, y: scale(Math.min(...vs)) }, gl.hiLow)
+    const o = rows[0]?.[i]
+    const c = rows.length > 1 ? rows[rows.length - 1][i] : null
+    if (gl.upDown && over && o != null && c != null && o !== c) {
+      const w = step / (1 + gl.upDown.gapWidth / 100)
+      const look = c > o ? gl.upDown.up : gl.upDown.down
       const y0 = scale(Math.max(o, c))
       surface.rect({ x: x - w / 2, y: y0, w, h: scale(Math.min(o, c)) - y0 }, { fill: look.fill ?? undefined, stroke: look.stroke ?? undefined })
     }
@@ -1108,6 +1160,27 @@ function drawAreaLabels(
   })
 }
 
+/**
+ * `c:serLines`: per series, the end of its segment (away from the baseline)
+ * joined to the same series' end in the next category, across the gap.
+ */
+function drawSerLines(surface: Surface, rects: readonly BarRect[], dir: 'col' | 'bar', stroke: Stroke): void {
+  const at = new Map(rects.map((r) => [`${r.series}:${r.category}`, r]))
+  // the segment's far end: the top / right edge of a positive one, bottom / left of a negative
+  const end = (r: BarRect) => (dir === 'col' ? (r.value >= 0 ? r.y : r.y + r.h) : r.value >= 0 ? r.x + r.w : r.x)
+  for (const a of rects) {
+    const b = at.get(`${a.series}:${a.category + 1}`)
+    if (!b) continue
+    if (dir === 'col') {
+      const fwd = b.x > a.x
+      surface.line({ x: fwd ? a.x + a.w : a.x, y: end(a) }, { x: fwd ? b.x : b.x + b.w, y: end(b) }, stroke)
+    } else {
+      const fwd = b.y > a.y
+      surface.line({ x: end(a), y: fwd ? a.y + a.h : a.y }, { x: end(b), y: fwd ? b.y : b.y + b.h }, stroke)
+    }
+  }
+}
+
 // ── horizontal bars ───────────────────────────────────────
 
 function paintHBars(
@@ -1165,6 +1238,7 @@ function paintHBars(
       inverted: (r) =>
         !!model.series[r.series]?.invertIfNegative && (grouping === 'clustered' ? r.value < cat.crossValue : r.value < 0),
     })
+    if (bar.serLines) drawSerLines(surface, rects, 'bar', bar.serLines)
   })
   if (dump) {
     dump.bars = (dump.bars ?? []).concat(
