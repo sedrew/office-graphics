@@ -1,0 +1,27 @@
+{
+  "spec": {
+    "preset": "roundRect",
+    "w": 200,
+    "h": 120,
+    "adj": [
+      0.14
+    ],
+    "fill": {
+      "type": "solid",
+      "color": "#4472C4"
+    },
+    "effects": [
+      {
+        "kind": "outerShadow",
+        "blurRad": 4,
+        "dist": 4,
+        "dir": 45,
+        "color": "#000000",
+        "alpha": 0.4,
+        "sy": 0.5,
+        "kx": -30,
+        "algn": "bl"
+      }
+    ]
+  }
+}

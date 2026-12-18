@@ -25,6 +25,7 @@ import type { BlipEffect, ColorSpec, CustomPath, Fill, FillToRect, LineEnd, Pict
 import { resolveColorSpec, toOoxmlColor } from 'core/color/index.js'
 import { resolveGeometry } from './geometry.js'
 import { DEFAULT_FILL } from './render.js'
+import type { Effect, EffectDag, FillOverlay, InnerShadow, OuterShadow, PresetShadow, RectAlign, Reflection } from 'core/effect/types.js'
 
 export type DrawingMLGeometry =
   | { preset: string; av?: Record<string, number> }
@@ -115,6 +116,14 @@ export interface DrawingMLShadow {
   dist: number
   /** degrees clockwise from +x */
   dir: number
+  /** `a:outerShdw` only — scale (1 = 100 %), skew (degrees), their anchor; present when not the identity. */
+  sx?: number
+  sy?: number
+  kx?: number
+  ky?: number
+  algn?: RectAlign
+  /** `a:outerShdw/@rotWithShape`. Ours defaults to false (OOXML: true), so a writer must always write it. */
+  rotWithShape?: boolean
 }
 
 export interface DrawingMLGlow {
@@ -125,7 +134,11 @@ export interface DrawingMLGlow {
   rad: number
 }
 
-/** `a:reflection` — a vertical mirror below the shape (`dir` 90°, `sy` −100 %, `algn="bl"`). */
+/**
+ * `a:reflection`. The optional fields carry the effect's own geometry; absent
+ * = the plain mirror below the shape (`dir` 90°, `fadeDir` 90°, `stPos` 0,
+ * `endPos` 100 %, `sx` 100 %, `sy` −100 %, `algn="bl"`, `rotWithShape` 0).
+ */
 export interface DrawingMLReflection {
   /** pt */
   blur: number
@@ -134,9 +147,61 @@ export interface DrawingMLReflection {
   /** 0..1 at the top / bottom of the reflection */
   startAlpha: number
   endAlpha: number
+  /** 0..1 */
+  startPos?: number
+  endPos?: number
+  /** degrees */
+  fadeDir?: number
+  dir?: number
+  sx?: number
+  sy?: number
+  kx?: number
+  ky?: number
+  algn?: RectAlign
+  rotWithShape?: boolean
 }
 
-/** `a:effectLst`, one field per element; a writer emits them in schema order (glow, innerShdw, outerShdw, reflection, softEdge). */
+/** `a:prstShdw` — `preset` 1..20 (`shdw<n>`). */
+export interface DrawingMLPresetShadow {
+  preset: number
+  color: string
+  clr?: DrawingMLColor
+  alpha: number
+  /** pt */
+  dist: number
+  /** degrees */
+  dir: number
+}
+
+/** `a:fillOverlay` — `fill` is `a:solidFill` or a linear `a:gradFill`. */
+export interface DrawingMLFillOverlay {
+  blend: 'over' | 'mult' | 'screen' | 'darken' | 'lighten'
+  fill: Extract<DrawingMLFill, { type: 'solid' } | { type: 'gradient' }>
+}
+
+/** One child of an `a:effectDag` (`el` = the DrawingML element name). */
+export type DrawingMLEffect =
+  | { el: 'outerShdw' | 'innerShdw'; value: DrawingMLShadow }
+  | { el: 'glow'; value: DrawingMLGlow }
+  | { el: 'softEdge'; rad: number }
+  | { el: 'reflection'; value: DrawingMLReflection }
+  | { el: 'blur'; rad: number; grow: boolean }
+  | { el: 'prstShdw'; value: DrawingMLPresetShadow }
+  | { el: 'fillOverlay'; value: DrawingMLFillOverlay }
+  | { el: 'effectDag'; value: DrawingMLEffectDag }
+
+/** `a:effectDag` (`a:cont` with `type`): its children in order. */
+export interface DrawingMLEffectDag {
+  type: 'sib' | 'tree'
+  effects: DrawingMLEffect[]
+}
+
+/**
+ * `a:effectLst`, one field per element; a writer emits them in schema order
+ * (blur, fillOverlay, glow, innerShdw, outerShdw, prstShdw, reflection,
+ * softEdge). `effectDag` replaces the list (`EG_EffectProperties` is a
+ * choice): when it is set, the list fields are absent.
+ */
 export interface DrawingMLShape {
   geometry: DrawingMLGeometry
   fill: DrawingMLFill
@@ -149,6 +214,14 @@ export interface DrawingMLShape {
   /** `a:softEdge/@rad`, pt */
   softEdge?: number
   reflection?: DrawingMLReflection
+  /** `a:blur` */
+  blur?: { rad: number; grow: boolean }
+  /** `a:prstShdw` */
+  presetShadow?: DrawingMLPresetShadow
+  /** `a:fillOverlay` */
+  fillOverlay?: DrawingMLFillOverlay
+  /** `a:effectDag` — instead of the list */
+  effectDag?: DrawingMLEffectDag
   rotation?: number
   flipH?: boolean
   flipV?: boolean
@@ -234,11 +307,7 @@ export function toDrawingML(spec: ShapeSpec): DrawingMLShape {
   }
 
   const fx = spec.effects ?? []
-  const shadow = fx.find((e) => e.kind === 'outerShadow')
-  const inner = fx.find((e) => e.kind === 'innerShadow')
-  const glow = fx.find((e) => e.kind === 'glow')
-  const soft = fx.find((e) => e.kind === 'softEdge')
-  const refl = fx.find((e) => e.kind === 'reflection')
+  const dag = fx.find((e) => e.kind === 'effectDag')
   return {
     geometry,
     fill: fillOf(spec.fill, spec.theme),
@@ -261,19 +330,107 @@ export function toDrawingML(spec: ShapeSpec): DrawingMLShape {
           },
         }
       : {}),
-    ...(shadow && shadow.kind === 'outerShadow'
-      ? { shadow: { ...colorOf(shadow.color, undefined, spec.theme), alpha: shadow.alpha ?? 1, blur: shadow.blurRad, dist: shadow.dist, dir: shadow.dir } }
-      : {}),
-    ...(inner && inner.kind === 'innerShadow'
-      ? { innerShadow: { ...colorOf(inner.color, undefined, spec.theme), alpha: inner.alpha ?? 1, blur: inner.blurRad, dist: inner.dist, dir: inner.dir } }
-      : {}),
-    ...(glow && glow.kind === 'glow' ? { glow: { ...colorOf(glow.color, undefined, spec.theme), alpha: glow.alpha ?? 1, rad: glow.rad } } : {}),
-    ...(soft && soft.kind === 'softEdge' ? { softEdge: soft.rad } : {}),
-    ...(refl && refl.kind === 'reflection'
-      ? { reflection: { blur: refl.blurRad, dist: refl.dist, startAlpha: refl.startAlpha ?? 0.5, endAlpha: refl.endAlpha ?? 0 } }
-      : {}),
+    ...(dag && dag.kind === 'effectDag' ? { effectDag: dagOf(dag, spec.theme) } : effectList(fx, spec.theme)),
     ...(spec.rotation ? { rotation: spec.rotation } : {}),
     ...(spec.flipH ? { flipH: true } : {}),
     ...(spec.flipV ? { flipV: true } : {}),
+  }
+}
+
+type Theme = ShapeSpec['theme']
+const isId = (v: number | undefined, id: number) => v == null || Math.abs(v - id) < 1e-9
+
+function shadowOf(e: OuterShadow | InnerShadow, ctx: Theme): DrawingMLShadow {
+  const base = { ...colorOf(e.color, undefined, ctx), alpha: e.alpha ?? 1, blur: e.blurRad, dist: e.dist, dir: e.dir }
+  if (e.kind === 'innerShadow') return base
+  const shaped = !isId(e.sx, 1) || !isId(e.sy, 1) || !isId(e.kx, 0) || !isId(e.ky, 0)
+  return {
+    ...base,
+    ...(shaped ? { sx: e.sx ?? 1, sy: e.sy ?? 1, kx: e.kx ?? 0, ky: e.ky ?? 0, algn: e.algn ?? 'b' } : {}),
+    ...(e.rotWithShape ? { rotWithShape: true } : {}),
+  }
+}
+
+function reflectionOf(e: Reflection): DrawingMLReflection {
+  const out: DrawingMLReflection = { blur: e.blurRad, dist: e.dist, startAlpha: e.startAlpha ?? 0.5, endAlpha: e.endAlpha ?? 0 }
+  const own: [keyof DrawingMLReflection, number | string | boolean | undefined, number | string | boolean][] = [
+    ['startPos', e.startPos, 0],
+    ['endPos', e.endPos, 1],
+    ['fadeDir', e.fadeDir, 90],
+    ['dir', e.dir, 90],
+    ['sx', e.sx, 1],
+    ['sy', e.sy, -1],
+    ['kx', e.kx, 0],
+    ['ky', e.ky, 0],
+    ['algn', e.algn, 'bl'],
+    ['rotWithShape', e.rotWithShape, false],
+  ]
+  for (const [k, v, d] of own) if (v != null && v !== d) (out as unknown as Record<string, unknown>)[k] = v
+  return out
+}
+
+function overlayOf(e: FillOverlay, ctx: Theme): DrawingMLFillOverlay {
+  const f = e.fill
+  return {
+    blend: e.blend,
+    fill:
+      'stops' in f
+        ? { type: 'gradient', angle: f.angle, stops: f.stops.map((s) => ({ offset: s.offset, ...colorOf(s.color, s.alpha, ctx) })) }
+        : { type: 'solid', ...colorOf(f.color, f.alpha, ctx) },
+  }
+}
+
+function presetShadowOf(e: PresetShadow, ctx: Theme): DrawingMLPresetShadow {
+  return { preset: e.preset, ...colorOf(e.color, undefined, ctx), alpha: e.alpha ?? 1, dist: e.dist, dir: e.dir }
+}
+
+/** The `a:effectLst` fields — the first effect of each kind (as the renderer draws them). */
+function effectList(fx: readonly Effect[], ctx: Theme): Partial<DrawingMLShape> {
+  const first = <K extends Effect['kind']>(k: K) => fx.find((e): e is Extract<Effect, { kind: K }> => e.kind === k)
+  const shadow = first('outerShadow')
+  const inner = first('innerShadow')
+  const glow = first('glow')
+  const soft = first('softEdge')
+  const refl = first('reflection')
+  const blur = first('blur')
+  const prst = first('presetShadow')
+  const over = first('fillOverlay')
+  return {
+    ...(shadow ? { shadow: shadowOf(shadow, ctx) } : {}),
+    ...(inner ? { innerShadow: shadowOf(inner, ctx) } : {}),
+    ...(glow ? { glow: { ...colorOf(glow.color, undefined, ctx), alpha: glow.alpha ?? 1, rad: glow.rad } } : {}),
+    ...(soft ? { softEdge: soft.rad } : {}),
+    ...(refl ? { reflection: reflectionOf(refl) } : {}),
+    ...(blur ? { blur: { rad: blur.rad, grow: blur.grow ?? true } } : {}),
+    ...(prst ? { presetShadow: presetShadowOf(prst, ctx) } : {}),
+    ...(over ? { fillOverlay: overlayOf(over, ctx) } : {}),
+  }
+}
+
+function dagOf(d: EffectDag, ctx: Theme): DrawingMLEffectDag {
+  return {
+    type: d.type,
+    effects: d.effects.map((e): DrawingMLEffect => {
+      switch (e.kind) {
+        case 'outerShadow':
+          return { el: 'outerShdw', value: shadowOf(e, ctx) }
+        case 'innerShadow':
+          return { el: 'innerShdw', value: shadowOf(e, ctx) }
+        case 'glow':
+          return { el: 'glow', value: { ...colorOf(e.color, undefined, ctx), alpha: e.alpha ?? 1, rad: e.rad } }
+        case 'softEdge':
+          return { el: 'softEdge', rad: e.rad }
+        case 'reflection':
+          return { el: 'reflection', value: reflectionOf(e) }
+        case 'blur':
+          return { el: 'blur', rad: e.rad, grow: e.grow ?? true }
+        case 'presetShadow':
+          return { el: 'prstShdw', value: presetShadowOf(e, ctx) }
+        case 'fillOverlay':
+          return { el: 'fillOverlay', value: overlayOf(e, ctx) }
+        case 'effectDag':
+          return { el: 'effectDag', value: dagOf(e, ctx) }
+      }
+    }),
   }
 }

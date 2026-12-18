@@ -17,7 +17,18 @@ import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import pixelmatch from 'pixelmatch'
 import { renderSvg, readPng, writePng, type Canvas } from 'parity-analyze'
-import { renderShapeSVG, toDrawingML, type ShapeSpec, type DrawingMLShape, type PresetName } from '../../src/index.js'
+import {
+  renderShapeSVG,
+  toDrawingML,
+  type ShapeSpec,
+  type DrawingMLShape,
+  type DrawingMLShadow,
+  type DrawingMLReflection,
+  type DrawingMLFillOverlay,
+  type DrawingMLPresetShadow,
+  type DrawingMLEffect,
+  type PresetName,
+} from '../../src/index.js'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const CASES = resolve(HERE, '..', 'cases')
@@ -199,21 +210,77 @@ function spPr(d: DrawingMLShape, off: { x: number; y: number }, w: number, h: nu
         : '') +
       (l.join ? (l.join === 'miter' ? '<a:miter lim="800000"/>' : `<a:${l.join}/>`) : '') +
       '</a:ln>'
-  const ang = (deg: number) => Math.round((((deg % 360) + 360) % 360) * 60000)
-  const shdw = (tag: string, s: NonNullable<DrawingMLShape['shadow']>, extra = '') =>
-    `<a:${tag} blurRad="${emu(s.blur)}" dist="${emu(s.dist)}" dir="${ang(s.dir)}"${extra}>${clr(s.color, s.alpha)}</a:${tag}>`
-  // a:effectLst children in schema order
+  const fx = effectsXml(d)
+  return `<p:spPr xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">${xf}${geom}${fill}${ln}${fx}</p:spPr>`
+}
+
+// ── effects (a:effectLst / a:effectDag) ──────────────────────────────────
+
+const ang = (deg: number) => Math.round((((deg % 360) + 360) % 360) * 60000)
+const pct = (v: number) => Math.round(v * 100000)
+const skew = (deg: number) => Math.round(deg * 60000)
+
+function shadowXml(tag: 'outerShdw' | 'innerShdw', s: DrawingMLShadow): string {
+  const shape = s.sx != null ? ` sx="${pct(s.sx)}" sy="${pct(s.sy!)}" kx="${skew(s.kx!)}" ky="${skew(s.ky!)}" algn="${s.algn}"` : tag === 'outerShdw' ? ' algn="ctr"' : ''
+  const rws = tag === 'outerShdw' ? ` rotWithShape="${s.rotWithShape ? 1 : 0}"` : ''
+  return `<a:${tag} blurRad="${emu(s.blur)}" dist="${emu(s.dist)}" dir="${ang(s.dir)}"${shape}${rws}>${clr(s.color, s.alpha)}</a:${tag}>`
+}
+
+function reflectionXml(r: DrawingMLReflection): string {
+  return (
+    `<a:reflection blurRad="${emu(r.blur)}" stA="${pct(r.startAlpha)}" stPos="${pct(r.startPos ?? 0)}" endA="${pct(r.endAlpha)}" endPos="${pct(r.endPos ?? 1)}"` +
+    ` dist="${emu(r.dist)}" dir="${ang(r.dir ?? 90)}" fadeDir="${ang(r.fadeDir ?? 90)}" sx="${pct(r.sx ?? 1)}" sy="${pct(r.sy ?? -1)}"` +
+    ` kx="${skew(r.kx ?? 0)}" ky="${skew(r.ky ?? 0)}" algn="${r.algn ?? 'bl'}" rotWithShape="${r.rotWithShape ? 1 : 0}"/>`
+  )
+}
+
+function overlayXml(o: DrawingMLFillOverlay): string {
+  const f = o.fill
+  const fill =
+    f.type === 'solid'
+      ? `<a:solidFill>${clr(f.color, f.alpha)}</a:solidFill>`
+      : `<a:gradFill rotWithShape="1"><a:gsLst>${f.stops.map((s) => `<a:gs pos="${pct(s.offset)}">${clr(s.color, s.alpha)}</a:gs>`).join('')}</a:gsLst><a:lin ang="${ang(f.angle)}" scaled="1"/></a:gradFill>`
+  return `<a:fillOverlay blend="${o.blend}">${fill}</a:fillOverlay>`
+}
+
+const prstShdwXml = (p: DrawingMLPresetShadow) => `<a:prstShdw prst="shdw${p.preset}" dist="${emu(p.dist)}" dir="${ang(p.dir)}">${clr(p.color, p.alpha)}</a:prstShdw>`
+
+function effectXml(e: DrawingMLEffect): string {
+  switch (e.el) {
+    case 'outerShdw':
+    case 'innerShdw':
+      return shadowXml(e.el, e.value)
+    case 'glow':
+      return `<a:glow rad="${emu(e.value.rad)}">${clr(e.value.color, e.value.alpha)}</a:glow>`
+    case 'softEdge':
+      return `<a:softEdge rad="${emu(e.rad)}"/>`
+    case 'reflection':
+      return reflectionXml(e.value)
+    case 'blur':
+      return `<a:blur rad="${emu(e.rad)}" grow="${e.grow ? 1 : 0}"/>`
+    case 'prstShdw':
+      return prstShdwXml(e.value)
+    case 'fillOverlay':
+      return overlayXml(e.value)
+    case 'effectDag':
+      return `<a:cont type="${e.value.type}">${e.value.effects.map(effectXml).join('')}</a:cont>`
+  }
+}
+
+/** `a:effectDag` when the shape has one, else `a:effectLst` (children in schema order). */
+function effectsXml(d: DrawingMLShape): string {
+  if (d.effectDag) return `<a:effectDag type="${d.effectDag.type}">${d.effectDag.effects.map(effectXml).join('')}</a:effectDag>`
   const fxs = [
+    d.blur ? `<a:blur rad="${emu(d.blur.rad)}" grow="${d.blur.grow ? 1 : 0}"/>` : '',
+    d.fillOverlay ? overlayXml(d.fillOverlay) : '',
     d.glow ? `<a:glow rad="${emu(d.glow.rad)}">${clr(d.glow.color, d.glow.alpha)}</a:glow>` : '',
-    d.innerShadow ? shdw('innerShdw', d.innerShadow) : '',
-    d.shadow ? shdw('outerShdw', d.shadow, ' algn="ctr" rotWithShape="0"') : '',
-    d.reflection
-      ? `<a:reflection blurRad="${emu(d.reflection.blur)}" stA="${Math.round(d.reflection.startAlpha * 100000)}" endA="${Math.round(d.reflection.endAlpha * 100000)}" endPos="100000" dist="${emu(d.reflection.dist)}" dir="5400000" sy="-100000" algn="bl" rotWithShape="0"/>`
-      : '',
+    d.innerShadow ? shadowXml('innerShdw', d.innerShadow) : '',
+    d.shadow ? shadowXml('outerShdw', d.shadow) : '',
+    d.presetShadow ? prstShdwXml(d.presetShadow) : '',
+    d.reflection ? reflectionXml(d.reflection) : '',
     d.softEdge != null ? `<a:softEdge rad="${emu(d.softEdge)}"/>` : '',
   ].join('')
-  const fx = fxs ? `<a:effectLst>${fxs}</a:effectLst>` : ''
-  return `<p:spPr xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">${xf}${geom}${fill}${ln}${fx}</p:spPr>`
+  return fxs ? `<a:effectLst>${fxs}</a:effectLst>` : ''
 }
 
 // ── build ───────────────────────────────────────────────────────────────

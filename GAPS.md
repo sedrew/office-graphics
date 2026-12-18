@@ -86,7 +86,7 @@ TODO в коде и сверке с типами / рендером (`charts/src
 |---|---|---|---|---|
 | 5.1 ✅ | Line-callout'ы (`callout1–3`, `borderCallout*`, `accentCallout*`, `accentBorderCallout*`) игнорируют `adj` | `core/shape/presets.ts` (перевести на `DEF_DRIVEN`) | S–M | P2 |
 | 5.2 ✅ | `flowChartPredefinedProcess`, `flowChartInternalStorage` — нет внутренних линий | `core/shape/presets.ts` / `DEF_DRIVEN` | S | P2 |
-| 5.3 | `toDrawingML` пишет только `glow` `innerShdw` `outerShdw` `reflection` `softEdge`; нет `blur`, `prstShdw`, `fillOverlay`, `effectDag`, `outerShdw/@rotWithShape` (CLAUDE.md утверждает «every effect» — расходится с кодом) | `shapes/src/drawingml.ts` | S–M | P2 |
+| 5.3 ✅ | `toDrawingML` пишет только `glow` `innerShdw` `outerShdw` `reflection` `softEdge`; нет `blur`, `prstShdw`, `fillOverlay`, `effectDag`, `outerShdw/@rotWithShape` (CLAUDE.md утверждает «every effect» — расходится с кодом) | `shapes/src/drawingml.ts` | S–M | P2 |
 | 5.4 | `path="shape"` градиент — ступенчатое приближение 64 копиями | `fill-svg.ts` | M | P3 |
 | 5.5 | `blip` `hsl` / `tint` — приближение цветовой матрицей (нелинейно) | `fill-svg.ts` | — (предел SVG) | P4 |
 | 5.6 | Текст в фигуре (`txBody`) — считается только `textRect` | новый модуль (можно через `@vyaz/core`) | XL | P3 |
