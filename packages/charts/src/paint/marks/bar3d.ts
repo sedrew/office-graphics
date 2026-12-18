@@ -24,7 +24,7 @@ import type { Paint, Stroke, Surface } from '../../surface/types.js'
 import { paintColor } from '../../surface/types.js'
 import type { ChartModel } from '../../resolve.js'
 import { shift } from '../../theme.js'
-import { LABEL_GAP, drawValueLabels, drawWalls, drawWallsH, farSideX, polygon } from './cube3d.js'
+import { LABEL_GAP, drawValueLabels, drawWalls, drawWallsH, farSideX, paintWalls, polygon } from './cube3d.js'
 import { drawSolid, taper, type BarShape } from './solid3d.js'
 
 const SHADE = { front: 1, top: 0.76, side: 0.64 }
@@ -61,9 +61,11 @@ export function drawBar3D(model: ChartModel, surface: Surface, plot: Box, measur
   const sideX = farSideX(cube)
   const grid: Stroke | null = value.majorGrid
   const edge: Stroke = grid ?? { paint: { kind: 'solid', color: model.theme.gridColor }, width: 0.75 }
-  surface.layer('gridlines', () =>
-    horiz ? drawWallsH(surface, cube, value.ticks.map(vy), grid, edge) : drawWalls(surface, cube, value.ticks.map(vy), grid, edge),
-  )
+  surface.layer('gridlines', () => {
+    paintWalls(surface, cube, horiz ? 0 : sideX, model.walls, horiz)
+    if (horiz) drawWallsH(surface, cube, value.ticks.map(vy), grid, edge)
+    else drawWalls(surface, cube, value.ticks.map(vy), grid, edge)
+  })
 
   // bars in world coordinates: computeBars lays columns out top-down in a
   // catLen × valLen box; horizontal bars swap the box's axes into the world

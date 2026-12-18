@@ -217,6 +217,8 @@ export interface ChartModel {
     /** `c:bar3DChart/c:shape`. */
     shape: 'box' | 'cylinder' | 'cone' | 'coneToMax' | 'pyramid' | 'pyramidToMax'
   } | null
+  /** A 3-D chart's floor / side wall / back wall paint (`spPr`); null = the default (unfilled). */
+  walls: Record<'floor' | 'side' | 'back', { fill: Paint | null; stroke: Stroke | null } | null>
   /** A surface (`c:surfaceChart` / `c:surface3DChart`); its series ride on the line plot. */
   surface: {
     /** Seen from straight above (`surfaceChart`). */
@@ -821,6 +823,7 @@ export function resolveChart(
         }
       : null,
     plotAreaFill: resolvePlotAreaFill(spec.plotArea.spPr, theme),
+    walls: { floor: resolvePartBox(spec.floor?.spPr, theme), side: resolvePartBox(spec.sideWall?.spPr, theme), back: resolvePartBox(spec.backWall?.spPr, theme) },
     stock: stockPlot ? resolveStock(stockPlot, theme) : null,
     surface: surfaceModel,
     line,
@@ -1147,7 +1150,7 @@ function resolvePlotAreaFill(sp: ShapeProps | undefined, theme: ChartTheme): Cha
   }
 }
 
-/** A title / legend `c:spPr` → its box paint: no fill and no line unless asked (Office's default for both). */
+/** A title / legend / wall `c:spPr` → its paint: no fill and no line unless asked (Office's default for all three). */
 function resolvePartBox(sp: ShapeProps | undefined, theme: ChartTheme): { fill: Paint | null; stroke: Stroke | null } | null {
   if (!sp) return null
   const fill = sp.fill && sp.fill !== 'none' ? resolveFill(sp.fill, '#FFFFFF', theme) : null

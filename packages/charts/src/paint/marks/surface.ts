@@ -19,7 +19,7 @@ import type { MeasureText } from '../../measure/text.js'
 import type { Stroke, Surface } from '../../surface/types.js'
 import type { ChartModel } from '../../resolve.js'
 import { shift } from '../../theme.js'
-import { LABEL_GAP, drawValueLabels, drawWalls, farSideX } from './cube3d.js'
+import { LABEL_GAP, drawValueLabels, drawWalls, farSideX, paintWalls } from './cube3d.js'
 
 const LINE: Stroke = { paint: { kind: 'solid', color: '#4472C4' }, width: 0.75 }
 const L: Vec3 = normalize([0.608, 0.449, 0.654])
@@ -59,9 +59,10 @@ export function drawSurface(model: ChartModel, surface: Surface, plot: Box, meas
 
   if (!sf.top) {
     const grid = value.majorGrid
-    surface.layer('gridlines', () =>
-      drawWalls(surface, cube, ticks.map(vy), grid, grid ?? { paint: { kind: 'solid', color: model.theme.gridColor }, width: 0.75 }),
-    )
+    surface.layer('gridlines', () => {
+      paintWalls(surface, cube, farSideX(cube), model.walls)
+      drawWalls(surface, cube, ticks.map(vy), grid, grid ?? { paint: { kind: 'solid', color: model.theme.gridColor }, width: 0.75 })
+    })
   }
 
   // triangles: per cell, split front-right → back-left; each knows which of

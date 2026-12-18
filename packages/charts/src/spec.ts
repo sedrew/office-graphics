@@ -682,6 +682,10 @@ export interface ChartSpec {
   style?: number
   /** `c:view3D` — how a 3-D chart (`pie3D`) is seen. */
   view3D?: View3D
+  /** `c:floor` / `c:sideWall` / `c:backWall` of a 3-D chart — their fill and outline (`thickness` is not drawn). */
+  floor?: Wall
+  sideWall?: Wall
+  backWall?: Wall
   /**
    * `c:showDLblsOverMax` — labels of points past the value axis' max / min
    * are drawn (true) or dropped (false). Omitted: drawn.
@@ -694,6 +698,13 @@ export interface ChartSpec {
 }
 
 // ── 3-D view (c:view3D) ────────────────────────────────────
+
+/** `c:floor` / `c:sideWall` / `c:backWall` (`CT_Surface`). */
+export interface Wall {
+  spPr?: ShapeProps
+  /** `c:thickness` % — kept for round trips, not drawn. */
+  thickness?: number
+}
 
 export interface View3D {
   /** Elevation above the floor, degrees (90 = straight down). Default 30. */
