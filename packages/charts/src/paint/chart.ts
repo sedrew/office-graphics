@@ -202,13 +202,27 @@ export function paintChart(model: ChartModel, surface: Surface, ctxIn: PaintCtx)
   // the last value label of a horizontal value axis, or the last category of a
   // point-anchored (`midCat`) category axis. PowerPoint reserves that half.
   const lastHalf = (l?: { labels: MeasuredText[] } | null) => (l?.labels.length ? l.labels[l.labels.length - 1].w / 2 : 0)
-  const overhang = horizontalBars
+  const overhang0 = horizontalBars
     ? lastHalf(vah)
     : sx
       ? lastHalf(sx)
       : ca && model.axes.category?.crossBetween !== 'between'
         ? lastHalf(ca)
         : 0
+  // a 3-D series axis (a row per series: standard columns / areas, lines) has its
+  // names right of the cube: PowerPoint reserves the widest + 1.5 pt there, in
+  // place of the overhang (survey probe: "2026" at 12 pt → 367.5 = 393 − 25.5)
+  const t3 = model.threeD
+  const rp0 = model.plots[0]
+  const seriesAxis =
+    !!t3 &&
+    !!rp0 &&
+    rp0.series.length > 1 &&
+    model.axes.category?.labelPos !== 'none' &&
+    (t3.kind === 'line' || (t3.kind === 'bar' ? rp0.bar?.grouping === 'standard' : rp0.area?.grouping === 'standard'))
+  const overhang = seriesAxis
+    ? Math.max(overhang0, ...rp0.series.map((s) => ctx.measure([{ text: s.name, ...model.axes.category!.tickLabel }]).w + 1.5))
+    : overhang0
 
   const vAxis = !horizontalBars ? (model.axes.value ?? model.axes.xy?.y) : null
   const vAxisFs =

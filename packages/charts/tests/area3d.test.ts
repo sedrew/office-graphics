@@ -78,3 +78,17 @@ describe('3-D lines', () => {
     expect(new Set(f).size).toBeGreaterThanOrEqual(3)
   })
 })
+
+describe('3-D series axis room', () => {
+  test("a row per series: the plot gives way on the right for the series names (widest + 1.5 pt), in place of the last category's overhang", () => {
+    const plotW = (s: ChartSpec) => renderChartSVG(s, { width: 432, height: 324, debug: true }).layout!.plotArea!.w
+    const one = chart('area3D', 'standard')
+    ;(one.plotArea.plots[0] as { series: unknown[] }).series.splice(1)
+    // mock measure: "2024" at 10 pt = 20 wide → 21.5 reserved; one series has no series axis
+    expect(plotW(one) - plotW(chart('area3D', 'standard'))).toBeGreaterThan(0)
+    const line = chart('line3D')
+    const flat = { ...line, plotArea: { ...line.plotArea, plots: [{ ...(line.plotArea.plots[0] as object), type: 'line' } as never] } }
+    delete (flat as Partial<ChartSpec>).view3D
+    expect(plotW(flat) - plotW(line)).toBeCloseTo(21.5, 1)
+  })
+})
