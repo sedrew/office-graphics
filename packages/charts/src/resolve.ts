@@ -16,7 +16,7 @@ import { applyStyle, lum, styleGradient } from './chart-style.js'
 import type { Paint, Stroke, TextRunLike } from './surface/types.js'
 import { autoMarker, type MarkerSymbol } from './markers.js'
 import { extraValues, trendName } from './trend.js'
-import { resolveAxes, buildValueAxis, crossValueOf, type ResolvedAxes, type ResolvedValueAxis } from './resolve-axes.js'
+import { resolveAxes, buildValueAxis, BAR3D_H_INTERVALS, crossValueOf, type ResolvedAxes, type ResolvedValueAxis } from './resolve-axes.js'
 import { runsFrom } from './text-runs.js'
 import { niceDomain } from 'core/geometry/nice.js'
 import type { AxisSpan } from './resolve-axes.js'
@@ -460,13 +460,14 @@ export function resolveChart(
           ]),
         }
       : { y: series.flatMap((s) => extraValues(s, s.values.map((_, i) => i + 1), s.values, 'y', true)) }
+  const bars3DH = !!threeD && plot?.type === 'bar' && plot.barDir === 'bar'
   const axes = resolveAxes(
     plot,
     spec.plotArea.axes ?? [],
     series.map((s) => s.values),
     categories,
     theme,
-    span,
+    span && bars3DH ? { ...span, horizontalCap: BAR3D_H_INTERVALS } : span,
     spec.categoryLevels,
     extra,
   )
@@ -773,6 +774,10 @@ export function resolveChart(
     const stackedCols =
       plot.type === 'bar' && plot.barDir !== 'bar' && (plot.grouping === 'stacked' || plot.grouping === 'percentStacked')
     if (stackedCols && plots.length <= 1 && (pos === 'r' || pos === 'l')) entries.reverse()
+    // clustered horizontal bars (2-D and 3-D, any legend position): the last series
+    // first — the order the bars stack up the category axis (PowerPoint 16.93, probe hbar)
+    const clusteredBars = plot.type === 'bar' && plot.barDir === 'bar' && plot.grouping === 'clustered'
+    if (clusteredBars && plots.length <= 1) entries.reverse()
     // `c:legendEntry`: drop deleted entries (by their index before any reordering), restyle the rest
     const own = spec.legend.entries ?? []
     const shown = (surfaceModel ? surfaceBands(surfaceModel, axes.value) : entries)

@@ -191,7 +191,16 @@ export function crossValueOf(s: SpecAxis, [min, max]: [number, number], log: boo
 export interface AxisSpan {
   vertical: number
   horizontal: number
+  /** A tighter cap on a horizontal value axis' intervals (3-D bars). */
+  horizontalCap?: number
 }
+
+/**
+ * 3-D horizontal bars: PowerPoint 16.93 spaces the value axis wider than in
+ * 2-D (maxima 42 → 0..50 by 10, 51 → 0..60 by 10, 115 → 0..120 by 20, 100 %
+ * by 20 %; probes survey + hbar) — 6 to 8 intervals fit all four.
+ */
+export const BAR3D_H_INTERVALS = 7
 
 /**
  * How many major intervals an automatic value axis may have — PowerPoint fits
@@ -213,7 +222,7 @@ function maxIntervals(
   if (pos === 'l' || pos === 'r') return Math.min(cap, Math.max(1, Math.floor(span.vertical / (fs + 1.5))))
   // no text measurer at resolve time: ~0.55 em per character of the largest label
   const chars = makeFormatter(s.numFmt ?? 'general')(Math.abs(hi) || 1).length
-  return Math.min(cap, Math.max(1, Math.floor(span.horizontal / (1.75 * chars * 0.55 * fs))))
+  return Math.min(span.horizontalCap ?? cap, cap, Math.max(1, Math.floor(span.horizontal / (1.75 * chars * 0.55 * fs))))
 }
 
 export function buildValueAxis(
@@ -229,6 +238,9 @@ export function buildValueAxis(
   const logBase = lb != null && lb >= 2 ? lb : null
   const nd = logBase
     ? logDomain(lo, hi, logBase)
+    : opts.percent && pos !== 'l' && pos !== 'r' && opts.span?.horizontalCap
+    ? // 3-D horizontal bars: 0..100 % in the capped number of intervals (20 % measured)
+      niceDomain(0, 1, opts.span.horizontalCap, true, false)
     : opts.percent
     ? // percentStacked: PowerPoint pins the axis to 0..100 % with a 10 % major
       // unit (11 gridlines), regardless of the data range.

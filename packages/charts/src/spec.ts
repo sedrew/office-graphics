@@ -364,9 +364,9 @@ export interface BarPlot extends PlotBase {
 }
 
 /**
- * `c:bar3DChart` — 3-D columns, seen as `ChartSpec.view3D`. Columns only so far
- * (`barDir: 'bar'` draws flat); `grouping: 'standard'` (series in depth) draws
- * as clustered; `shape` other than `box` draws as boxes.
+ * `c:bar3DChart` — 3-D columns or bars (`barDir`), seen as `ChartSpec.view3D`.
+ * `grouping: 'standard'` puts each series in its own row in depth (columns);
+ * `shape` other than `box` draws as boxes.
  */
 export interface Bar3DPlot extends Omit<BarPlot, 'type'> {
   type: 'bar3D'

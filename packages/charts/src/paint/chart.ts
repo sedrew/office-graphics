@@ -408,8 +408,8 @@ export function paintChart(model: ChartModel, surface: Surface, ctxIn: PaintCtx)
     paintScatter(model, surface, plotArea, sy, sx, ctx.measure)
   }
 
-  // ── 3-D columns ─────────────────────────────────────────
-  else if (model.threeD && !horizontalBars && model.axes.value && model.axes.category && model.plots.length > 0) {
+  // ── 3-D columns and bars ────────────────────────────────
+  else if (model.threeD && model.axes.value && model.axes.category && model.plots.length > 0) {
     drawBar3D(model, surface, plotArea, ctx.measure)
   }
 

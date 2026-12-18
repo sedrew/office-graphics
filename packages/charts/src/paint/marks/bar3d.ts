@@ -1,5 +1,5 @@
 /**
- * paint/marks/bar3d.ts — 3-D columns (`c:bar3DChart`, `barDir: 'col'`).
+ * paint/marks/bar3d.ts — 3-D columns and bars (`c:bar3DChart`).
  *
  * The plot area's inner box is the cube's front face (`core`'s `projectCube`):
  * the walls and floor are the cube's far faces, gridlines run along the walls,
@@ -11,6 +11,9 @@
  * series in a cluster, 1 when stacked). `grouping: 'standard'` puts each series
  * in its own row, first series in front, its name on the series axis. Faces
  * shade × 1 (front), × 0.76 (top), × 0.64 (side).
+ * `barDir: 'bar'`: the same cube with values along x and categories up y
+ * (first category at the bottom); gridlines on the back wall and across the
+ * floor, values under the floor's front edge (PowerPoint 16.93, survey probe).
  */
 import type { Box } from 'core/geometry/types.js'
 import { computeBars } from 'core/geometry/band.js'
@@ -21,7 +24,7 @@ import type { Paint, Stroke, Surface } from '../../surface/types.js'
 import { paintColor } from '../../surface/types.js'
 import type { ChartModel } from '../../resolve.js'
 import { shift } from '../../theme.js'
-import { LABEL_GAP, drawValueLabels, drawWalls, farSideX, polygon } from './cube3d.js'
+import { LABEL_GAP, drawValueLabels, drawWalls, drawWallsH, farSideX, polygon } from './cube3d.js'
 
 const SHADE = { front: 1, top: 0.76, side: 0.64 }
 
@@ -32,14 +35,18 @@ export function drawBar3D(model: ChartModel, surface: Surface, plot: Box, measur
   const rp = model.plots[0]
   const bar = rp?.bar
   if (!t || !value || !cat || !bar) return
+  // horizontal bars (`barDir: 'bar'`): values along x, categories up y
+  const horiz = model.bar?.barDir === 'bar'
   const W = plot.w
   const H = plot.h
+  const catLen = horiz ? H : W
+  const valLen = horiz ? W : H
   const n = Math.max(1, cat.categories.length)
   const g = bar.grouping
   const standard = g === 'standard'
   const ns = rp.series.length
   const units = g === 'clustered' ? ns + (ns - 1) * (-bar.overlap / 100) || 1 : 1
-  const barW = W / n / (units + bar.gapWidth / 100)
+  const barW = catLen / n / (units + bar.gapWidth / 100)
   const rows = standard ? Math.max(1, ns) : 1
   const rowD = barW * (1 + t.gapDepth / 100) * (t.depthPercent / 100)
   const D = rowD * rows
@@ -48,25 +55,30 @@ export function drawBar3D(model: ChartModel, surface: Surface, plot: Box, measur
   const P = (p: Vec3) => proj.project(p)
   const poly = (pts: Vec3[]) => polygon(proj, pts)
 
-  // value → world height
-  const vy = linearScale(value.domain, [0, H])
+  // value → world length along the value axis
+  const vy = linearScale(value.domain, [0, valLen])
   const sideX = farSideX(cube)
   const grid: Stroke | null = value.majorGrid
   const edge: Stroke = grid ?? { paint: { kind: 'solid', color: model.theme.gridColor }, width: 0.75 }
-  surface.layer('gridlines', () => drawWalls(surface, cube, value.ticks.map(vy), grid, edge))
+  surface.layer('gridlines', () =>
+    horiz ? drawWallsH(surface, cube, value.ticks.map(vy), grid, edge) : drawWalls(surface, cube, value.ticks.map(vy), grid, edge),
+  )
 
-  // columns in world coordinates (computeBars works top-down in a w × h box)
+  // bars in world coordinates: computeBars lays columns out top-down in a
+  // catLen × valLen box; horizontal bars swap the box's axes into the world
   const base = Math.max(value.domain[0], Math.min(value.domain[1], 0))
   const bars = (values: (number | null)[][]) =>
     computeBars({
-      plot: { x: 0, y: 0, w: W, h: H },
+      plot: { x: 0, y: 0, w: catLen, h: valLen },
       values,
       grouping: standard ? 'clustered' : g,
       barDir: 'col',
       gapWidth: bar.gapWidth,
       overlap: bar.overlap,
-      valueAt: (v) => H - vy(v),
-      baseline: H - vy(base),
+      valueAt: (v) => valLen - vy(v),
+      baseline: valLen - vy(base),
+      // bars: an axis drawn max → min (`reversed` false) puts the first category on top
+      catReversed: horiz && !cat.reversed,
     })
   // standard: each series alone in its row (so it gets the full single-bar width)
   const rects = standard
@@ -78,11 +90,21 @@ export function drawBar3D(model: ChartModel, surface: Surface, plot: Box, measur
     .map((r) => {
       const row = standard ? r.series : 0
       const z0 = row * rowD + (rowD - depth) / 2
-      return { r, x0: r.x, x1: r.x + r.w, y0: H - (r.y + r.h), y1: H - r.y, z0, z1: z0 + depth }
+      const c0 = r.x
+      const c1 = r.x + r.w
+      const v0 = valLen - (r.y + r.h)
+      const v1 = valLen - r.y
+      return horiz
+        ? { r, x0: v0, x1: v1, y0: c0, y1: c1, z0, z1: z0 + depth }
+        : { r, x0: c0, x1: c1, y0: v0, y1: v1, z0, z1: z0 + depth }
     })
-    // back to front by the centre of each column's footprint (its own row; height
-    // left out — a tall column's centre rises toward the viewer and would jump the queue)
-    .sort((a, b) => proj.depth([(b.x0 + b.x1) / 2, 0, (b.z0 + b.z1) / 2]) - proj.depth([(a.x0 + a.x1) / 2, 0, (a.z0 + a.z1) / 2]))
+    // back to front by the centre of each bar's footprint (its own row; the
+    // value extent left out — a long bar's centre moves toward the viewer and
+    // would jump the queue)
+    .sort((a, b) => {
+      const at = (q: typeof a): Vec3 => (horiz ? [0, (q.y0 + q.y1) / 2, (q.z0 + q.z1) / 2] : [(q.x0 + q.x1) / 2, 0, (q.z0 + q.z1) / 2])
+      return proj.depth(at(b)) - proj.depth(at(a))
+    })
 
   surface.layer('marks', () => {
     for (const { r, x0, x1, y0, y1, z0, z1 } of boxes) {
@@ -97,6 +119,30 @@ export function drawBar3D(model: ChartModel, surface: Surface, plot: Box, measur
       }
     }
   })
+
+  if (horiz) {
+    // values under the floor's front edge, categories left of the side wall's
+    surface.layer('value-axis', () => {
+      if (value.labelPos === 'none') return
+      for (const tk of value.ticks) {
+        const x = vy(tk)
+        if (x < -0.01 || x > W + 0.01) continue
+        const m = measure([{ text: value.format(tk), ...value.tickLabel }])
+        const a = P([x, 0, 0])
+        surface.text(m.layout, { x: a.x - m.w / 2, y: a.y + LABEL_GAP })
+      }
+    })
+    surface.layer('category-axis', () => {
+      if (cat.labelPos === 'none') return
+      cat.categories.forEach((c, i) => {
+        const m = measure([{ text: cat.format(c), ...cat.tickLabel }])
+        // `reversed` is the default for bars (first category at the bottom, world y 0)
+        const a = P([0, (((cat.reversed ? i : n - 1 - i) + 0.5) / n) * H, 0])
+        surface.text(m.layout, { x: a.x - LABEL_GAP - m.w, y: a.y - m.h / 2 })
+      })
+    })
+    return
+  }
 
   // axis labels along the front edges
   surface.layer('value-axis', () => drawValueLabels(surface, cube, value, vy, measure))
