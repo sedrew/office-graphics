@@ -1,0 +1,36 @@
+{
+  "spec": {
+    "preset": "roundRect",
+    "w": 200,
+    "h": 120,
+    "adj": [
+      0.14
+    ],
+    "fill": {
+      "type": "solid",
+      "color": "#4472C4"
+    },
+    "effects": [
+      {
+        "kind": "effectDag",
+        "type": "sib",
+        "effects": [
+          {
+            "kind": "outerShadow",
+            "blurRad": 8,
+            "dist": 8,
+            "dir": 45,
+            "color": "#000000",
+            "alpha": 0.5
+          },
+          {
+            "kind": "glow",
+            "rad": 8,
+            "color": "#FFC000",
+            "alpha": 0.6
+          }
+        ]
+      }
+    ]
+  }
+}

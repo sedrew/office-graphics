@@ -1,0 +1,15 @@
+{
+  "spec": {
+    "preset": "uturnArrow",
+    "w": 170,
+    "h": 150,
+    "fill": {
+      "type": "solid",
+      "color": "#CAD8EF"
+    },
+    "stroke": {
+      "color": "#4FAD5B",
+      "width": 1
+    }
+  }
+}

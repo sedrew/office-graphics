@@ -1,0 +1,20 @@
+{
+  "spec": {
+    "preset": "snip2DiagRect",
+    "w": 240,
+    "h": 140,
+    "adj": [
+      0.28,
+      0
+    ],
+    "fill": {
+      "type": "solid",
+      "color": "#CAD8EF"
+    },
+    "stroke": {
+      "color": "#4FAD5B",
+      "width": 1
+    }
+  },
+  "minMatch": 99
+}

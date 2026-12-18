@@ -1,0 +1,15 @@
+{
+  "spec": {
+    "preset": "wedgeEllipseCallout",
+    "w": 190,
+    "h": 160,
+    "fill": {
+      "type": "solid",
+      "color": "#CAD8EF"
+    },
+    "stroke": {
+      "color": "#4FAD5B",
+      "width": 1
+    }
+  }
+}

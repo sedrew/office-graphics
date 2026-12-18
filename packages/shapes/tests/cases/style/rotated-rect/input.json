@@ -1,0 +1,8 @@
+{
+  "spec": {
+    "preset": "rect",
+    "w": 160,
+    "h": 90,
+    "rotation": 25
+  }
+}

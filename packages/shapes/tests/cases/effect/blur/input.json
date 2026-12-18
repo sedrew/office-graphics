@@ -1,0 +1,20 @@
+{
+  "spec": {
+    "preset": "roundRect",
+    "w": 200,
+    "h": 120,
+    "adj": [
+      0.14
+    ],
+    "fill": {
+      "type": "solid",
+      "color": "#4472C4"
+    },
+    "effects": [
+      {
+        "kind": "blur",
+        "rad": 6
+      }
+    ]
+  }
+}

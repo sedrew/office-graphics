@@ -1,0 +1,15 @@
+{
+  "spec": {
+    "preset": "mathMultiply",
+    "w": 150,
+    "h": 150,
+    "fill": {
+      "type": "solid",
+      "color": "#CAD8EF"
+    },
+    "stroke": {
+      "color": "#4FAD5B",
+      "width": 1
+    }
+  }
+}

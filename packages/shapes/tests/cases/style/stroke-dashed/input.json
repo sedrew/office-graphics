@@ -1,0 +1,17 @@
+{
+  "spec": {
+    "preset": "ellipse",
+    "w": 200,
+    "h": 120,
+    "fill": null,
+    "stroke": {
+      "color": "#C0504D",
+      "width": 3,
+      "dash": [
+        8,
+        4
+      ],
+      "cap": "round"
+    }
+  }
+}

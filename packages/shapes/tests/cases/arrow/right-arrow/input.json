@@ -1,0 +1,20 @@
+{
+  "spec": {
+    "preset": "rightArrow",
+    "w": 220,
+    "h": 110,
+    "adj": [
+      0.45,
+      0.4
+    ],
+    "fill": {
+      "type": "solid",
+      "color": "#CAD8EF"
+    },
+    "stroke": {
+      "color": "#4FAD5B",
+      "width": 1
+    }
+  },
+  "minMatch": 98
+}

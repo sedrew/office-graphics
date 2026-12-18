@@ -1,0 +1,19 @@
+{
+  "spec": {
+    "preset": "donut",
+    "w": 170,
+    "h": 170,
+    "adj": [
+      0.55
+    ],
+    "fill": {
+      "type": "solid",
+      "color": "#CAD8EF"
+    },
+    "stroke": {
+      "color": "#4FAD5B",
+      "width": 1
+    }
+  },
+  "minMatch": 99
+}

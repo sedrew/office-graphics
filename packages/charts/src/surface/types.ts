@@ -8,6 +8,7 @@
  * untouched.
  */
 import type { Box, Pt, PathCmd } from 'core/geometry/types.js'
+import type { Compound, LineEnd, FillToRect, TileAlign } from 'core/shape/index.js'
 
 export interface SolidPaint {
   kind: 'solid'
@@ -28,18 +29,67 @@ export interface LinearGradientPaint {
   /** Degrees, clockwise from the +x axis (DrawingML `a:lin/@ang` convention). */
   angle: number
   stops: GradientStop[]
+  /** `a:lin/@scaled` — laid out in the element box's unit square (default) or at the true angle. */
+  scaled?: boolean
+  /** `a:tileRect` — fractions inset; the gradient mirrors past it. */
+  tile?: FillToRect
 }
 
-export type Paint = SolidPaint | LinearGradientPaint
+/** `a:path` gradient over the element's box: stop 0 at the focus (`a:fillToRect`). */
+export interface PathGradientPaint {
+  kind: 'path'
+  path: 'circle' | 'rect' | 'shape'
+  focus?: FillToRect
+  stops: GradientStop[]
+}
+
+/** `a:pattFill` preset, 1 pt pixels anchored at the drawing's origin. */
+export interface PatternPaint {
+  kind: 'pattern'
+  preset: string
+  fg: string
+  bg: string
+}
+
+/** `a:blipFill` over the element's box. */
+export interface PicturePaint {
+  kind: 'picture'
+  src: string
+  size?: { w: number; h: number }
+  stretch?: FillToRect
+  crop?: FillToRect
+  tile?: { tx?: number; ty?: number; sx?: number; sy?: number; flip?: 'none' | 'x' | 'y' | 'xy'; algn?: TileAlign }
+}
+
+export type Paint = SolidPaint | LinearGradientPaint | PathGradientPaint | PatternPaint | PicturePaint
+
+/** A paint's representative colour (legend swatches, 3-D face shading): the colour, first stop or foreground. */
+export function paintColor(p: Paint | undefined, fallback = '#4472C4'): string {
+  if (!p) return fallback
+  if (p.kind === 'solid') return p.color
+  if (p.kind === 'pattern') return p.fg
+  if (p.kind === 'picture') return fallback
+  return p.stops[0]?.color ?? fallback
+}
 
 export interface Stroke {
   paint: Paint
   /** pt. */
   width: number
-  /** Dash pattern, pt. Omitted = solid. */
+  /**
+   * Dash pattern, pt, as DrawingML measures it: a dash INCLUDES its caps (the
+   * surface lengthens the gaps / shortens the dashes for round / square caps).
+   * Omitted = solid.
+   */
   dash?: number[]
   cap?: 'butt' | 'round' | 'square'
   join?: 'miter' | 'round' | 'bevel'
+  miterLimit?: number
+  /** `@cmpd` bands across the width. */
+  compound?: Compound
+  /** Arrows at the start / end of an open line. */
+  head?: LineEnd
+  tail?: LineEnd
 }
 
 export interface FillStroke {
@@ -63,6 +113,13 @@ export interface TextRunLike {
   bold?: boolean
   italic?: boolean
   color: string
+  underline?: boolean
+  strike?: boolean
+  /** % of the font size: > 0 superscript, < 0 subscript (`a:rPr/@baseline`). */
+  baseline?: number
+  caps?: 'none' | 'small' | 'all'
+  /** Letter spacing, pt. */
+  spacing?: number
 }
 
 /**
@@ -72,7 +129,8 @@ export interface TextRunLike {
  */
 export interface TextLayout {
   box: { w: number; h: number }
-  spans: { x: number; y: number; run: TextRunLike }[]
+  /** `w`: the span's advance (for underline / strike), when the measurer knows it. */
+  spans: { x: number; y: number; run: TextRunLike; w?: number }[]
 }
 
 export interface Transform {
@@ -107,8 +165,10 @@ export interface DrawMeta {
     | 'gridline'
     | 'axis-line'
     | 'tick'
+    | 'minor-tick'
     | 'tick-label'
     | 'axis-title'
+    | 'axis-units'
     | 'legend-swatch'
     | 'legend-label'
     | 'title'
@@ -119,6 +179,8 @@ export interface DrawMeta {
   series?: number
   category?: number
   tick?: number
+  /** Multi-level category label: its level (1 = the first outer level). */
+  level?: number
   entry?: number
   /** free numeric/string context an agent can read off `data-calc-*`. */
   calc?: Record<string, number | string>

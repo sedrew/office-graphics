@@ -18,13 +18,17 @@
  *               rounded-corner profiles (arc / superellipse / smooth / snip /
  *               scoop), annular sector, essential preset table.
  *   effect/   — shadow/glow/soft-edge/reflection model + math.
+ *   color/    — DrawingML colour: the six colour elements, 28 transforms,
+ *               theme + colour map + `phClr`, preset / system colour tables.
  */
 export * as geometry from './geometry/index.js'
 export * as math from './math/index.js'
 export * as path from './path/index.js'
 export * as shape from './shape/index.js'
 export * as effect from './effect/index.js'
+export * as color from './color/index.js'
 
 // The shared structural contracts — re-exported flat so `charts` / `shapes` and
 // downstream layout consumers can name them without reaching into a sub-layer.
 export type { Pt, Box, PathCmd, TextMetrics, Insets } from './geometry/types.js'
+export type { ColorSpec, ColorMod, ColorContext } from './color/index.js'

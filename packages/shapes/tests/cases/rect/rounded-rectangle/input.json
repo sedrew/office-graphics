@@ -1,0 +1,15 @@
+{
+  "spec": {
+    "preset": "roundRect",
+    "w": 200,
+    "h": 117,
+    "fill": {
+      "type": "solid",
+      "color": "#CAD8EF"
+    },
+    "stroke": {
+      "color": "#4FAD5B",
+      "width": 1
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "spec": {
+    "preset": "wave",
+    "w": 220,
+    "h": 120,
+    "fill": {
+      "type": "solid",
+      "color": "#CAD8EF"
+    },
+    "stroke": {
+      "color": "#4FAD5B",
+      "width": 1
+    }
+  }
+}

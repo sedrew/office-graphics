@@ -1,0 +1,15 @@
+{
+  "spec": {
+    "preset": "can",
+    "w": 153,
+    "h": 200,
+    "fill": {
+      "type": "solid",
+      "color": "#CAD8EF"
+    },
+    "stroke": {
+      "color": "#4FAD5B",
+      "width": 1
+    }
+  }
+}

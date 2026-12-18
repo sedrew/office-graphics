@@ -1,0 +1,5 @@
+{
+  "spec": { "preset": "ellipse", "w": 100, "h": 70,
+    "fill": { "type": "solid", "color": "#4472C4" }, "stroke": { "color": "#1F3864", "width": 2 },
+    "effects": [{ "kind": "innerShadow", "blurRad": 6, "dist": 4, "dir": 45, "color": "#C00000" }] }
+}

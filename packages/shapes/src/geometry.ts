@@ -31,7 +31,7 @@ export interface ShapeGeometry extends ResolvedShape {
 }
 
 export function resolveGeometry(spec: ShapeSpec): ShapeGeometry {
-  if (spec.custom) return { ...customGeometry(spec), effects: resolveEffects(spec.effects ?? []) }
+  if (spec.custom) return { ...customGeometry(spec), effects: resolveEffects(spec.effects ?? [], spec.theme) }
   const cs = spec.cornerStyle
   const corner = cs
     ? {
@@ -43,7 +43,7 @@ export function resolveGeometry(spec: ShapeSpec): ShapeGeometry {
   const adj = cs === 'sharp' ? sharpAdj(spec) : spec.adj
 
   const shape = resolvePreset(spec.preset, { w: spec.w, h: spec.h, adj, corner })
-  return { ...shape, effects: resolveEffects(spec.effects ?? []) }
+  return { ...shape, effects: resolveEffects(spec.effects ?? [], spec.theme) }
 }
 
 /** `custGeom` → shape units: every path list entry stretched from its own `w × h` to the box, painted per its `fill` / `stroke`. */
