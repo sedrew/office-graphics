@@ -12,6 +12,7 @@ import { svgDashLengths } from 'core/shape/dash.js'
 import type { Box } from 'core/geometry/types.js'
 import { resolveGeometry } from './geometry.js'
 import { buildFilter } from './effect-svg.js'
+import { buildVectorEffects } from './effect-vector.js'
 import type { Fill, ShapeSpec, Stroke } from './spec.js'
 
 /** Default autoshape fill when a spec omits `fill`. */
@@ -25,6 +26,13 @@ export interface RenderOpts {
   height?: number
   /** DOM id stem for gradient / filter defs. Default `"s"`. */
   id?: string
+  /**
+   * How shadows and glow are drawn. `'filter'` (default): SVG `<filter>`s.
+   * `'vector'`: no filters — masks of stepped hard outlines
+   * (`effect-vector.ts`), for svg-to-pdfkit / PDF and other consumers that
+   * drop `<filter>`.
+   */
+  effects?: 'filter' | 'vector'
 }
 
 export interface RenderResult {
@@ -115,21 +123,35 @@ export function renderShapeSVG(spec: ShapeSpec, opts: RenderOpts = {}): RenderRe
   const pathBox = pathBBox(geom.path)
 
   const defs: string[] = []
-  const filter = buildFilter(geom.effects, unionBox(shapeBox, pathBox), idBase)
+  const vectorFx = opts.effects === 'vector'
+  const filter = vectorFx ? null : buildFilter(geom.effects, unionBox(shapeBox, pathBox), idBase)
+  const strokeWidth = spec.stroke && geom.paint?.stroke !== false ? (spec.stroke.width ?? 1) : 0
+  const vector = vectorFx
+    ? buildVectorEffects(geom.effects, {
+        geoId: `${idBase}-geo`,
+        fillRule: spec.fillRule === 'evenodd' ? 'evenodd' : 'nonzero',
+        filled: spec.fill !== null && geom.paint?.fill !== false,
+        strokeWidth,
+        box: unionBox(shapeBox, pathBox),
+        idBase,
+      })
+    : null
+  const fxPad = filter?.pad ?? vector?.pad ?? 0
 
   let view = unionBox(shapeBox, pathBox)
-  if (filter) {
+  if (fxPad) {
     view = unionBox(view, {
-      x: shapeBox.x - filter.pad,
-      y: shapeBox.y - filter.pad,
-      w: shapeBox.w + 2 * filter.pad,
-      h: shapeBox.h + 2 * filter.pad,
+      x: shapeBox.x - fxPad,
+      y: shapeBox.y - fxPad,
+      w: shapeBox.w + 2 * fxPad,
+      h: shapeBox.h + 2 * fxPad,
     })
   }
   const pad = opts.padding ?? 0
   view = { x: view.x - pad, y: view.y - pad, w: view.w + 2 * pad, h: view.h + 2 * pad }
 
   if (filter) defs.push(filter.markup)
+  if (vector) defs.push(`<path id="${idBase}-geo" d="${d}"/>`, vector.defs)
   const fill = fillAttrs(spec.fill, idBase, defs)
   const fillRule = spec.fillRule && spec.fillRule !== 'nonzero' ? ` fill-rule="${spec.fillRule}"` : ''
   const stroke = strokeAttrs(spec.stroke)
@@ -166,7 +188,7 @@ export function renderShapeSVG(spec: ShapeSpec, opts: RenderOpts = {}): RenderRe
     `viewBox="${numAttr(view.x)} ${numAttr(view.y)} ${numAttr(view.w)} ${numAttr(view.h)}" ` +
     `width="${numAttr(w)}" height="${numAttr(h)}">` +
     (defs.length ? `<defs>${defs.join('')}</defs>` : '') +
-    `<g${rot}${filterAttr}><path d="${d}" ${geom.paint?.fill === false ? 'fill="none"' : fill}${fillRule}${geom.paint?.stroke === false ? '' : stroke}/>${shadePaths}${detailPath}</g>` +
+    `<g${rot}${filterAttr}>${vector?.under ?? ''}<path d="${d}" ${geom.paint?.fill === false ? 'fill="none"' : fill}${fillRule}${geom.paint?.stroke === false ? '' : stroke}/>${shadePaths}${detailPath}${vector?.over ?? ''}</g>` +
     `</svg>`
 
   return { svg, width: w, height: h }
