@@ -25,6 +25,7 @@ import { paintColor } from '../../surface/types.js'
 import type { ChartModel } from '../../resolve.js'
 import { shift } from '../../theme.js'
 import { LABEL_GAP, drawValueLabels, drawWalls, drawWallsH, farSideX, polygon } from './cube3d.js'
+import { drawSolid, taper, type BarShape } from './solid3d.js'
 
 const SHADE = { front: 1, top: 0.76, side: 0.64 }
 
@@ -103,8 +104,25 @@ export function drawBar3D(model: ChartModel, surface: Surface, plot: Box, measur
     // would jump the queue)
     .sort((a, b) => {
       const at = (q: typeof a): Vec3 => (horiz ? [0, (q.y0 + q.y1) / 2, (q.z0 + q.z1) / 2] : [(q.x0 + q.x1) / 2, 0, (q.z0 + q.z1) / 2])
-      return proj.depth(at(b)) - proj.depth(at(a))
+      const d = proj.depth(at(b)) - proj.depth(at(a))
+      if (Math.abs(d) > 1e-6) return d
+      // one stack: the farther segment first, so a nearer one covers the cut between them
+      const mid = (q: typeof a): Vec3 => [(q.x0 + q.x1) / 2, (q.y0 + q.y1) / 2, (q.z0 + q.z1) / 2]
+      return proj.depth(mid(b)) - proj.depth(mid(a))
     })
+
+  // `c:shape`: the plot's, or a series' own. Cones / pyramids end in an apex —
+  // the bar's own end, the stack's (stacked), or the axis' end (`…ToMax`)
+  const vBase = vy(base)
+  const stackEnd = new Map<string, number>()
+  if (g === 'stacked' || g === 'percentStacked')
+    for (const b of boxes) {
+      const pos = b.r.value >= 0
+      const key = `${b.r.category}:${pos}`
+      const far = horiz ? (pos ? b.x1 : b.x0) : pos ? b.y1 : b.y0
+      const cur = stackEnd.get(key)
+      stackEnd.set(key, cur == null ? far : pos ? Math.max(cur, far) : Math.min(cur, far))
+    }
 
   surface.layer('marks', () => {
     for (const { r, x0, x1, y0, y1, z0, z1 } of boxes) {
@@ -113,6 +131,26 @@ export function drawBar3D(model: ChartModel, surface: Surface, plot: Box, measur
       if (pf === null || s.noFill) continue
       const paint: Paint = pf ?? s.fill
       const color = paintColor(paint)
+      const shape: BarShape = s.shape ?? t.shape
+      if (shape !== 'box') {
+        const pos = r.value >= 0
+        const lo = horiz ? x0 : y0
+        const hi = horiz ? x1 : y1
+        const apex = shape.endsWith('ToMax')
+          ? pos
+            ? valLen
+            : 0
+          : (stackEnd.get(`${r.category}:${pos}`) ?? (pos ? hi : lo))
+        const [cu, hu] = horiz ? [(y0 + y1) / 2, (y1 - y0) / 2] : [(x0 + x1) / 2, (x1 - x0) / 2]
+        drawSolid(
+          surface,
+          proj,
+          { axis: horiz ? 'x' : 'y', lo, hi, sLo: taper(shape, lo, vBase, apex), sHi: taper(shape, hi, vBase, apex), cu, cz: (z0 + z1) / 2, hu, hz: (z1 - z0) / 2 },
+          shape.startsWith('cylinder') || shape.startsWith('cone'),
+          color,
+        )
+        continue
+      }
       for (const f of boxFaces(x0, x1, y0, y1, z0, z1)) {
         if (!proj.facing(f.centre, f.normal)) continue
         surface.path(poly(f.pts), { fill: { kind: 'solid', color: shift(color, -(1 - SHADE[f.kind])) } })

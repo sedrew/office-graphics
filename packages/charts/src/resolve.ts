@@ -61,6 +61,8 @@ export interface ResolvedSeries {
   marker?: Marker
   /** `c:invertIfNegative` (bars). */
   invertIfNegative?: boolean
+  /** `c:ser/c:shape` (3-D bars) — overrides the plot's. */
+  shape?: 'box' | 'cylinder' | 'cone' | 'coneToMax' | 'pyramid' | 'pyramidToMax'
   /** `c:trendline` / `c:errBars`, as specified. */
   trendline?: Trendline[]
   errBars?: ErrorBars[]
@@ -212,6 +214,8 @@ export interface ChartModel {
     rAngAx: boolean
     depthPercent: number
     gapDepth: number
+    /** `c:bar3DChart/c:shape`. */
+    shape: 'box' | 'cylinder' | 'cone' | 'coneToMax' | 'pyramid' | 'pyramidToMax'
   } | null
   /** A surface (`c:surfaceChart` / `c:surface3DChart`); its series ride on the line plot. */
   surface: {
@@ -351,6 +355,7 @@ function flatten3D(specIn: ChartSpec): { spec: ChartSpec; threeD: ChartModel['th
       rAngAx: v.rAngAx ?? false,
       depthPercent: v.depthPercent ?? 100,
       gapDepth: b3.gapDepth ?? DEFAULTS.gapDepth,
+      shape: b3.shape ?? 'box',
     },
   }
 }
@@ -495,6 +500,7 @@ export function resolveChart(
           smooth: s.smooth,
           marker: s.marker,
           invertIfNegative: s.invertIfNegative,
+          ...(s.shape ? { shape: s.shape } : {}),
           trendline: s.trendline,
           errBars: s.errBars,
         }

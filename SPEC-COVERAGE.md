@@ -222,7 +222,7 @@ SVG-поверхностью.
 | Элемент | Значения по схеме | Статус | Примечание |
 |---|---|---|---|
 | `barChart` | `barDir` `col`/`bar`; `grouping` `clustered` `stacked` `percentStacked`; `gapWidth`, `overlap` | ✅ | `grouping="standard"` бывает только в 3D |
-| `barChart/shape` | `box` `cylinder` `cone` `pyramid` … | ❌ | Только в 3D (`bar3DChart`); цилиндры и конусы пока рисуются параллелепипедами |
+| `barChart/shape` | `box` `cylinder` `cone` `pyramid` … | ✅ | Только в 3D (`bar3DChart`), столбцы и полосы: цилиндр, конус, пирамида и `…ToMax`; у накопления — один конус / пирамида на стопку, сегменты — усечённые. С PowerPoint: конусы 95,1 % (группировка) / 97,1 % (накопление), цилиндры с осью рядов 80,5 % (расхождение — раскладка куба, не тела) |
 | `lineChart` | `standard` `stacked` `percentStacked`; `marker`, `smooth` | ✅ | |
 | `areaChart` | те же три группировки | ✅ | |
 | `pieChart` | `firstSliceAng`, `explosion`, `varyColors` | ✅ | |
@@ -272,7 +272,7 @@ PowerPoint вставляет 3D-область картинкой, поэтом
 | Глубина куба и столбцов | ✅ | Столбцы квадратные в плане, D = ширина столбца · (1 + gapDepth/100) на ряд |
 | Объёмная гистограмма: группировка, накопление, 100 %, ось рядов | ✅ | Порядок рисования исправлен (регрессионный тест) |
 | Раскладка 3D: куб крупнее, передняя кромка пола с делениями, подписи вплотную | ❌ | Следующий шаг — подтянет все 3D-гистограммы |
-| Цилиндры, конусы, пирамиды (`shape`) | ❌ | После раскладки |
+| Цилиндры, конусы, пирамиды (`shape`) | ✅ | 80–97 % |
 | Горизонтальные объёмные полосы | ✅ | 97–98 % |
 | Объёмные области и линия | ❌ | Эталоны сняты |
 | Поверхность (сплошная и каркасная) | ❌ | Эталоны сняты |
@@ -303,7 +303,7 @@ PowerPoint вставляет 3D-область картинкой, поэтом
 | `dPt/invertIfNegative` | ❌ |  |
 | `dPt/bubble3D` | ❌ |  |
 | `dPt/pictureOptions`, `ser/pictureOptions` | ❌ | `pictureFormat` `stretch` `stack` `stackScale`, `pictureStackUnit`, `applyToFront/Sides/End` — рисунок-заливка столбцов «стопкой» |
-| `ser/shape` (у `bar3DChart`) | ❌ | Форма столбцов ряда (`box` `cylinder` `cone` `coneToMax` `pyramid` `pyramidToMax`) — перекрывает `bar3DChart/shape` |
+| `ser/shape` (у `bar3DChart`) | ✅ | `Series.shape` перекрывает `shape` графика |
 | `trendline/trendlineType` | ✅ | `linear` `exp` `log` `poly` `power` `movingAvg`; МНК как в Excel, R² — в пространстве подгонки (для `exp`/`power` — по ln y) |
 | `trendline/order` | ✅ | 2–6 |
 | `trendline/period` | ✅ | Среднее последних `period` точек, начиная с точки `period` |

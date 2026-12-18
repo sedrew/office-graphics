@@ -261,6 +261,8 @@ export interface Series {
   smooth?: boolean
   /** `c:invertIfNegative` (bars) — a bar on the far side of the category axis is drawn white with a dark outline. */
   invertIfNegative?: boolean
+  /** `c:shape` (3-D bars only) — this series' bar shape, over the plot's `shape`. */
+  shape?: 'box' | 'cylinder' | 'cone' | 'coneToMax' | 'pyramid' | 'pyramidToMax'
   /** `c:trendline` (bar / line / area series; on a category axis x = category number 1…n). */
   trendline?: Trendline[]
   /** `c:errBars` — along the value axis. */
@@ -366,7 +368,7 @@ export interface BarPlot extends PlotBase {
 /**
  * `c:bar3DChart` — 3-D columns or bars (`barDir`), seen as `ChartSpec.view3D`.
  * `grouping: 'standard'` puts each series in its own row in depth (columns);
- * `shape` other than `box` draws as boxes.
+ * `shape` (or a series' own) draws cylinders, cones and pyramids.
  */
 export interface Bar3DPlot extends Omit<BarPlot, 'type'> {
   type: 'bar3D'

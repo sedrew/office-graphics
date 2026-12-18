@@ -18,7 +18,7 @@ TODO в коде и сверке с типами / рендером (`charts/src
 | # | Что отсутствует | Где | Сложн. | Приор. |
 |---|---|---|---|---|
 | 1.1 ✅ | Горизонтальные объёмные полосы (`bar3DChart` `barDir="bar"`) — рисуются плоскими | `paint/marks/bar3d.ts`, `cube3d.ts` | M | P1 |
-| 1.2 | Формы столбцов `shape` = `cylinder` `cone` `coneToMax` `pyramid` `pyramidToMax` (уровень группы и `ser/shape`) — рисуются параллелепипедами | `bar3d.ts`, `cube3d.ts`, `spec.ts` (`Series.shape`) | M–L | P1 |
+| 1.2 ✅ | Формы столбцов `shape` = `cylinder` `cone` `coneToMax` `pyramid` `pyramidToMax` (уровень группы и `ser/shape`) — рисуются параллелепипедами | `bar3d.ts`, `cube3d.ts`, `spec.ts` (`Series.shape`) | M–L | P1 |
 | 1.3 | `area3DChart` (`standard` / `stacked` / `percentStacked`) — эталоны сняты, рендера нет | новый mark, `spec.ts` | L | P1 |
 | 1.4 | `line3DChart` — лента в глубину | новый mark | L | P1 |
 | 1.5 | `grouping="standard"` у `bar3D` при отсутствии оси рядов рисуется как clustered | `bar3d.ts` | S | P1 |
