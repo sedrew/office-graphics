@@ -64,7 +64,7 @@ TODO в коде и сверке с типами / рендером (`charts/src
 
 | # | Что отсутствует | Где | Сложн. | Приор. |
 |---|---|---|---|---|
-| 4.1 | `numFmt/@sourceLinked="1"` + `numCache/formatCode`, `pt/@formatCode` | `spec.ts`, `numfmt.ts`, подписи / оси | S–M | P2 |
+| 4.1 ✅ | `numFmt/@sourceLinked="1"` + `numCache/formatCode`, `pt/@formatCode` | `spec.ts`, `numfmt.ts`, подписи / оси | S–M | P2 |
 | 4.2 | `chartSpace/date1904` | `numfmt.ts`, ось дат | S | P2 |
 | 4.3 | `dateAx/minorUnit` + `minorTimeUnit`; `catAx/auto`, `dateAx/auto` | `resolve-axes.ts`, `core/geometry/time.ts` | M | P3 |
 | 4.4 | `dPt/marker`, `dPt/invertIfNegative`, `c14:invertSolidFillFmt` | `markers.ts`, `bar.ts` | S–M | P2 |

@@ -320,7 +320,7 @@ PowerPoint вставляет 3D-область картинкой, поэтом
 | `errBars/noEndCap` | ✅ |  |
 | `errBars/spPr` | ✅ |  |
 | `cat/multiLvlStrRef` (многоуровневые категории) | ✅ | `ChartSpec.categoryLevels`, см. «Оси» |
-| `numRef/numCache/formatCode`, `pt/@formatCode` | ❌ | Формат значений из таблицы — используется подписями и осью при `numFmt/@sourceLinked="1"` |
+| `numRef/numCache/formatCode`, `pt/@formatCode` | 🟡 | `Series.formatCode` — у оси значений без своего `numFmt` (или со связанным) и у подписей со связанным `numFmt`; у 100 % оси — проценты. `pt/@formatCode` — нет |
 | `cat/numRef` с датами (числовые категории) | ✅ | Серийные даты для `dateAx`; `c15:autoCat` — нет |
 | `bubble3D` у ряда (`CT_BubbleSer/bubble3D`) | ❌ | (в таблице — только на уровне диаграммы) |
 | `c14:invertSolidFillFmt/spPr` (ext у `c:ser`) | ❌ | Цвет отрицательных столбцов/пузырей при `invertIfNegative` (Office 2010+), без него — белая/инвертированная заливка |
@@ -391,7 +391,7 @@ PowerPoint вставляет 3D-область картинкой, поэтом
 | `c15:xForSave` | — | Подпись записана только для сохранения: при чтении сливается с подписью по умолчанию |
 | `showDLblsOverMax` (`c:chart`) | ❌ | Показывать подписи точек за пределами шкалы (в Office — и выше `max`, и ниже `min`, §3) |
 | `dLblPos` у пузырьковых, областей, радара, поверхностей | ❌ | Допустимые позиции зависят от типа — см. §3 |
-| `numFmt/@sourceLinked` | ❌ | `1` = формат из `numCache/formatCode` |
+| `numFmt/@sourceLinked` | ✅ | `1` = формат из `Series.formatCode` (ось значений, подписи рядов и точек); подписи уровня графика — нет |
 
 ### Оси (`c:catAx`, `c:valAx`, `c:dateAx`, `c:serAx`)
 

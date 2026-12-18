@@ -247,6 +247,12 @@ export interface Series {
   dataLabelsRange?: (string | null)[]
   /** `c:val`. `null` = blank cell (see `dispBlanksAs`). */
   val: (number | null)[]
+  /**
+   * `c:val/c:numRef/c:numCache/c:formatCode` — the source cells' number format.
+   * Used where a format is linked to the source: an axis or data labels with
+   * no `numFmt` of their own, or with `sourceLinked: true`.
+   */
+  formatCode?: string
   /** `c:spPr` — series-wide fill/line. */
   spPr?: ShapeProps
   /** `c:dPt` — per-point overrides. */

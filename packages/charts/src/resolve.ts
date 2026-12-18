@@ -10,6 +10,7 @@
  */
 import type { Area3DPlot, Bar3DPlot, Line3DPlot, OfPiePlot, StockPlot, SurfacePlot, ChartSpec, DataLabels, ErrorBars, LayoutModes, Marker, Plot, Series, ShapeProps, TextProps, Trendline } from './spec.js'
 import { DEFAULTS } from './spec.js'
+import { linkSourceFormats } from './source-format.js'
 import type { ChartTheme } from './theme.js'
 import { DEFAULT_THEME, resolveColor, seriesColor, shift } from './theme.js'
 import { applyStyle, lum, styleGradient } from './chart-style.js'
@@ -375,7 +376,7 @@ export function resolveChart(
   /** Chart box, pt — lets automatic value axes pick a major unit that fits. */
   size?: { width: number; height: number },
 ): ChartModel {
-  const { spec: spec0, threeD, stock: stockPlot, surf } = flatten3D(specIn)
+  const { spec: spec0, threeD, stock: stockPlot, surf } = flatten3D(linkSourceFormats(specIn))
   const styled0 = spec0.style ? applyStyle({ ...DEFAULT_THEME, ...themeIn }, spec0.style) : { ...DEFAULT_THEME, ...themeIn }
   // the default chart colours are theme colours (bg1, tx1 + lumMod / lumOff — 595959,
   // BFBFBF, D9D9D9 on a light map): a colour map override recolours them too
