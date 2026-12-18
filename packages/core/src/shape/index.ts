@@ -45,12 +45,16 @@ export type { AnnularSectorInput } from './annular.js'
 export {
   resolvePreset,
   presetAdjToOoxml,
+  presetAngleSlots,
+  adjFromDrawingMLAngles,
+  adjToDrawingMLAngles,
   presetVisualBox,
   paintPaths,
   PRESET_NAMES,
   type PresetName,
   type PresetInput,
   type ResolvedShape,
+  type AdjAngleOrigin,
 } from './presets.js'
 export {
   evalGuides,
@@ -90,6 +94,7 @@ export {
   type LineEndSize,
   type LineEndGeometry,
 } from './line.js'
+export { MIN_SVG_DASH, positiveDashArray, svgDashLengths, type LineCap } from './dash.js'
 export { PRESET_PATTERNS, PATTERN_PIXEL, type PresetPatternName } from './patterns.js'
 export {
   PATH_OVERSHOOT,

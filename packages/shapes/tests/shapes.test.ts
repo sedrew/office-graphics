@@ -351,7 +351,7 @@ describe('DrawingML lines (CT_LineProperties)', () => {
     renderShapeSVG({ preset: 'rect', w: 100, h: 1, fill: null, custom: { paths: [{ cmds: [['M', 0, 0], ['L', 100, 0]], w: 100, h: 1 }] }, stroke: { color: '#000000', width: 3, ...stroke } } as never).svg
   test('prstDash: multiples of the width; round caps eat into the dash', () => {
     expect(r({ dash: 'dash' })).toContain('stroke-dasharray="24 18"')
-    expect(r({ dash: 'sysDot', cap: 'round' })).toContain('stroke-dasharray="0 12"')
+    expect(r({ dash: 'sysDot', cap: 'round' })).toContain('stroke-dasharray="0.01 11.99"')
   })
   test('joins round by default (PowerPoint), miter limit when asked', () => {
     expect(r({})).toContain('stroke-linejoin="round"')

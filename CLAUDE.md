@@ -39,6 +39,9 @@ Monorepo (`bun`, `packages/{core,charts,shapes}`).
   `donut`, `arrow`, …) and every effect: the shape once in `<defs>`, shadows /
   reflection as transformed `<use>` copies, glow / soft edge / blur / inner
   shadow / `effectDag` as `<filter>`s, `fillOverlay` via `mix-blend-mode`.
+  `RenderOpts.effects: 'vector'` draws glow / outer / inner shadows without
+  filters (stepped-outline `<mask>`s, `effect-vector.ts`, same matrices and
+  extent) for svg-to-pdfkit / PDF; blur / soft edge / dag stay filters.
   Depends on `core`.
   `core/shape` covers **all 187** ECMA-376 presets plus three aliases
   (`snipRect`, `cube2`, `arc2` — written to DrawingML as `octagon`, `cube`,

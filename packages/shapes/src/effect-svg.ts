@@ -29,6 +29,7 @@
  */
 import type { Box, Pt } from 'core/geometry/types.js'
 import { officeGradientStops } from 'core/color/index.js'
+import { vectorEffectLayer, type VectorSilhouette } from './effect-vector.js'
 import { effectAffine, applyAffine, type Affine, type ResolvedEffects, type ResolvedShadow, type ResolvedDag, type ResolvedGlow, type ResolvedSoftEdge, type ResolvedFillOverlay } from 'core/effect/index.js'
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
@@ -195,6 +196,11 @@ export interface EffectsInput {
   rotation: number
   /** The shape's outline as a clip element (`<path d … transform/>`), for the fill overlay. */
   clip: string
+  /**
+   * Filter-free glow / shadows (`RenderOpts.effects: 'vector'`): the outline
+   * and how it is drawn; the blur becomes stepped masks (`effect-vector.ts`).
+   */
+  vector?: Omit<VectorSilhouette, 'geoId' | 'clipId'> & { d: string }
 }
 
 export interface EffectsResult {
@@ -247,6 +253,19 @@ export function renderEffects(fx: ResolvedEffects, inp: EffectsInput): EffectsRe
   const R = rot(inp.rotation, centre)
   const bodyPts = corners(inp.bbox).map((p) => applyAffine(R, p))
   const bodyBox = boxOf(bodyPts)
+  // vector mode: the outline once (unturned) + its clip, turned and not
+  let sil: VectorSilhouette | undefined
+  if (inp.vector && !fx.dag) {
+    const { d, ...rest } = inp.vector
+    sil = { ...rest, geoId: `${id}-geo`, clipId: `${id}-vclip` }
+    const rule = rest.fillRule === 'evenodd' ? ' clip-rule="evenodd"' : ''
+    defs.push(
+      `<path id="${id}-geo" d="${d}"/>`,
+      `<clipPath id="${id}-vclip"><use href="#${id}-geo"${rule}/></clipPath>`,
+      `<clipPath id="${id}-vclipt"><use href="#${id}-geo"${rule}${rest.turn}/></clipPath>`,
+    )
+  }
+  const half = sil ? sil.strokeWidth / 2 : 0
 
   // ── effectDag: one graph, the shape itself not drawn ──
   if (fx.dag) {
@@ -329,11 +348,39 @@ export function renderEffects(fx: ResolvedEffects, inp: EffectsInput): EffectsRe
   const modExt = grow(bodyBox, Math.max(3 * (fx.blur?.stdDev ?? 0), innerReach) + 2)
   const mod: string[] = []
   let cur = 'SourceGraphic'
-  inner.forEach((s, i) => {
-    mod.push(innerPrims(s, cur, `in${i}`) + `<feMerge result="inm${i}"><feMergeNode in="${cur}"/><feMergeNode in="in${i}"/></feMerge>`)
-    cur = `inm${i}`
-  })
-  if (split) {
+  if (sil) {
+    // vector: the blurred outside through a mask, moved against the offset, cut to the fill
+    let over = ''
+    if (sil.filled)
+      inner.forEach((s, i) => {
+        const l = vectorEffectLayer({
+          id: `${id}-vis${i}`,
+          sil,
+          region: modExt,
+          stdDev: s.stdDev,
+          spread: 0,
+          withStroke: false,
+          invert: true,
+          transform: s.dx || s.dy ? `translate(${n(-s.dx)} ${n(-s.dy)})` : '',
+          color: s.color,
+          alpha: s.alpha,
+        })
+        defs.push(l.def)
+        over += l.markup
+      })
+    if (over) {
+      over = `<g clip-path="url(#${id}-vclipt)">${over}</g>`
+      if (split) {
+        defs.push(`<g id="${id}-fill">${inp.parts!.fill}</g><g id="${id}-line">${inp.parts!.line}</g>`)
+        shape = wrapBlur(wrapOverlay(`<use href="#${id}-fill"/>`)) + over + wrapBlur(`<use href="#${id}-line"/>`)
+      } else shape += over
+    }
+  } else
+    inner.forEach((s, i) => {
+      mod.push(innerPrims(s, cur, `in${i}`) + `<feMerge result="inm${i}"><feMergeNode in="${cur}"/><feMergeNode in="in${i}"/></feMerge>`)
+      cur = `inm${i}`
+    })
+  if (split && !sil) {
     defs.push(`<g id="${id}-fill">${inp.parts!.fill}</g><g id="${id}-line">${inp.parts!.line}</g>`)
     defs.push(`<filter id="${id}-in" ${region(modExt)}>${mod.join('')}</filter>`)
     shape =
@@ -355,8 +402,14 @@ export function renderEffects(fx: ResolvedEffects, inp: EffectsInput): EffectsRe
   if (fx.glow) {
     const reach = fx.glow.spread + 3 * fx.glow.stdDev
     const ext = grow(bodyBox, reach + 2)
-    defs.push(`<filter id="${id}-glow" ${region(ext)}>${glowPrims(fx.glow, 'SourceAlpha', 'gl')}</filter>`)
-    glow = `<g filter="url(#${id}-glow)">${src}</g>`
+    if (sil) {
+      const l = vectorEffectLayer({ id: `${id}-vglow`, sil, region: grow(ext, half), stdDev: fx.glow.stdDev, spread: fx.glow.spread, withStroke: true, invert: false, transform: '', color: fx.glow.color, alpha: fx.glow.alpha })
+      defs.push(l.def)
+      glow = l.markup
+    } else {
+      defs.push(`<filter id="${id}-glow" ${region(ext)}>${glowPrims(fx.glow, 'SourceAlpha', 'gl')}</filter>`)
+      glow = `<g filter="url(#${id}-glow)">${src}</g>`
+    }
     extent = union(extent, grow(bodyBox, reach))
   }
   let comp = glow + shape
@@ -370,6 +423,13 @@ export function renderEffects(fx: ResolvedEffects, inp: EffectsInput): EffectsRe
       const M = effectAffine(anchor, t, s.dx, s.dy, inp.rotation, s.rotWithShape, frames)
       const pts = bodyPts.map((p) => applyAffine(M, p))
       const ext = grow(boxOf(pts), 3 * s.stdDev + 2)
+      if (sil) {
+        const l = vectorEffectLayer({ id: `${id}-vos${i}`, sil, region: grow(ext, half), stdDev: s.stdDev, spread: 0, withStroke: true, invert: false, transform: mat(M), color: s.color, alpha: s.alpha })
+        defs.push(l.def)
+        shadows += l.markup
+        extent = union(extent, grow(boxOf(pts), 3 * s.stdDev))
+        return
+      }
       defs.push(
         `<filter id="${id}-sh${i}" ${region(ext)}>` +
           `<feFlood flood-color="${esc(s.color)}" flood-opacity="${n(s.alpha)}" result="f"/><feComposite in="f" in2="SourceAlpha" operator="in" result="c"/>` +

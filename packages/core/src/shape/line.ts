@@ -20,6 +20,7 @@
  */
 import type { PathCmd, Pt } from '../geometry/types.js'
 import { arcsToCubics, flattenPath } from '../path/ops.js'
+import { svgDashLengths, type LineCap } from './dash.js'
 
 export type PresetDash =
   | 'solid' | 'dot' | 'dash' | 'lgDash' | 'dashDot' | 'lgDashDot' | 'lgDashDotDot'
@@ -52,13 +53,12 @@ export function dashLengths(dash: PresetDash | readonly number[] | undefined, wi
 /**
  * An SVG `stroke-dasharray` for a DrawingML dash: SVG adds a round / square cap
  * to both ends of every dash, so with those caps a dash is drawn `width`
- * shorter and its gap `width` longer.
+ * shorter and its gap `width` longer. Never a 0 / negative entry — a round-cap
+ * dot keeps a tiny dash at PowerPoint's period (svg-to-pdfkit / pdfkit reject a
+ * 0-length dash; see `dash.ts`). `[]` = solid.
  */
-export function svgDashArray(lengths: readonly number[], width: number, cap?: 'butt' | 'round' | 'square'): number[] {
-  if (!lengths.length) return []
-  const even = lengths.length % 2 ? [...lengths, ...lengths] : [...lengths]
-  const capped = cap === 'round' || cap === 'square'
-  return even.map((v, i) => (capped ? (i % 2 ? v + width : Math.max(0, v - width)) : v))
+export function svgDashArray(lengths: readonly number[], width: number, cap?: LineCap): number[] {
+  return svgDashLengths(lengths, width, cap)
 }
 
 export type Compound = 'sng' | 'dbl' | 'thickThin' | 'thinThick' | 'tri'

@@ -37,6 +37,13 @@ export interface RenderOpts {
   /** DOM id stem for gradient / filter defs. Default `"s"`. */
   id?: string
   /**
+   * How shadows and glow are drawn. `'filter'` (default): SVG `<filter>`s.
+   * `'vector'`: no filters — masks of stepped hard outlines
+   * (`effect-vector.ts`), for svg-to-pdfkit / PDF and other consumers that
+   * drop `<filter>`.
+   */
+  effects?: 'filter' | 'vector'
+  /**
    * Where the shape sits on its slide, pt. Pattern fills are anchored to the
    * slide's origin (PowerPoint), so this keeps their phase; default (0, 0).
    */
@@ -321,6 +328,16 @@ export function renderShapeSVG(specIn: ShapeSpec, opts: RenderOpts = {}): Render
       bbox: unionBox(shapeBox, pathBox),
       rotation: turned ? spec.rotation! : 0,
       clip: `<path d="${d}"${spec.fillRule === 'evenodd' ? ' clip-rule="evenodd"' : ''}${rot}/>`,
+      vector:
+        opts.effects === 'vector'
+          ? {
+              d,
+              fillRule: spec.fillRule === 'evenodd' ? 'evenodd' : 'nonzero',
+              filled: spec.fill !== null && geom.paint?.fill !== false,
+              strokeWidth: st && geom.paint?.stroke !== false ? (st.width ?? 1) : 0,
+              turn: rot,
+            }
+          : undefined,
     })
     defs.push(...fx.defs)
     content = fx.markup

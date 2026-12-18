@@ -3185,6 +3185,55 @@ function adjToGuides(name: string, adj: readonly (number | null | undefined)[] |
 }
 
 /**
+ * Where a preset's angle `adj[]` slots are measured from (degrees, clockwise):
+ * - `'drawingml'` — 0 = 3 o'clock (+x), the OOXML guide's own sense. Every
+ *   preset evaluated from its ECMA-376 definition: `arc`, `circularArrow`,
+ *   `leftCircularArrow`, `leftRightCircularArrow`, `mathNotEqual`.
+ * - `'clock'` — 0 = 12 o'clock. The hand-built `pie`, `chord`, `blockArc` and
+ *   the `arc2` alias (the generator adds the −90° on export).
+ */
+export type AdjAngleOrigin = 'drawingml' | 'clock'
+
+/** The angle slots of `name`'s public `adj[]` (indices) and their origin; `[]` when it has none. */
+export function presetAngleSlots(name: string): { slot: number; origin: AdjAngleOrigin }[] {
+  const def = (PRESET_DEFS as Record<string, (typeof PRESET_DEFS)[PresetName] | undefined>)[name]
+  if (def) {
+    const angular = new Set(def.ah.map((a) => (a.kind === 'polar' ? a.gdRefAng : undefined)))
+    return def.av.flatMap((g, slot) => (angular.has(g.name) ? [{ slot, origin: 'drawingml' as const }] : []))
+  }
+  return (HAND_BUILT_GUIDES[name] ?? []).flatMap(([, kind], slot) => (kind === 'ang' ? [{ slot, origin: 'clock' as const }] : []))
+}
+
+const norm360 = (v: number) => ((v % 360) + 360) % 360
+
+/**
+ * `adj[]` with every angle slot given in DrawingML degrees (0 = 3 o'clock,
+ * clockwise — what `a:avLst` stores ÷ 60000) → the public `adj[]` `name`
+ * expects. Non-angle slots and presets already in DrawingML degrees pass
+ * through unchanged, so a caller can use ONE angle convention for every
+ * preset: `adjFromDrawingMLAngles('blockArc', [180, 0, 0.25])` is the upper
+ * half-ring, as `arc`'s `[180, 0]` is the upper half-arc.
+ */
+export function adjFromDrawingMLAngles<T extends number | null | undefined>(name: string, adj: readonly T[]): T[] {
+  const out = [...adj]
+  for (const { slot, origin } of presetAngleSlots(name)) {
+    const v = out[slot]
+    if (origin === 'clock' && typeof v === 'number' && Number.isFinite(v)) out[slot] = norm360(v + 90) as T
+  }
+  return out
+}
+
+/** The inverse of {@link adjFromDrawingMLAngles}: a preset's public `adj[]` → angle slots in DrawingML degrees. */
+export function adjToDrawingMLAngles<T extends number | null | undefined>(name: string, adj: readonly T[]): T[] {
+  const out = [...adj]
+  for (const { slot, origin } of presetAngleSlots(name)) {
+    const v = out[slot]
+    if (origin === 'clock' && typeof v === 'number' && Number.isFinite(v)) out[slot] = norm360(v - 90) as T
+  }
+  return out
+}
+
+/**
  * DrawingML path list (`a:pathLst`, each path with its `@fill` / `@stroke`)
  * → the painted parts of a shape: `norm` paths are the silhouette, `none`
  * paths stroke-only `details`, `lighten*` / `darken*` paths `shades`. Shared
