@@ -1,0 +1,51 @@
+{
+  "width": 960,
+  "height": 530,
+  "theme": {
+    "fontFamily": "Unifont",
+    "fontSize": 12
+  },
+  "spec": {
+    "title": {
+      "text": "Revenue by region"
+    },
+    "plotArea": {
+      "plots": [
+        {
+          "type": "doughnut",
+          "holeSize": 50,
+          "series": [
+            {
+              "cat": [
+                "EMEA",
+                "Americas",
+                "APAC",
+                "Other"
+              ],
+              "val": [
+                42,
+                31,
+                19,
+                8
+              ]
+            }
+          ]
+        }
+      ],
+      "axes": []
+    },
+    "legend": {
+      "position": "r"
+    }
+  },
+  "reference": {
+    "source": "_reference.pptx export",
+    "crop": [
+      0.011250281257031425,
+      0.02,
+      0.9774994374859372,
+      0.9600000000000001
+    ],
+    "minMatch": 0
+  }
+}

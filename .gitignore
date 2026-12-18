@@ -157,6 +157,11 @@ packages/charts/tests/cases/_reference/
 packages/*/tests/
 # shapes: the golden minimum is tracked (generated output is ignored in-tree)
 !packages/shapes/tests/
+# charts: the golden corpus + unit tests are tracked (probe sets stay local)
+!packages/charts/tests/
+# core / parity-analyze unit tests
+!packages/core/tests/
+!packages/parity-analyze/tests/
 packages/shapes/SHAPES.md
 
 # local Claude Code settings (machine paths)

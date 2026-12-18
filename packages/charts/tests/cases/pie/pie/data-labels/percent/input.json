@@ -1,0 +1,55 @@
+{
+  "$comment": "PptxGenJS demo pie (Project Status).",
+  "width": 960,
+  "height": 530,
+  "theme": {
+    "fontFamily": "Unifont",
+    "fontSize": 12
+  },
+  "reference": {
+    "minMatch": 0,
+    "analyzeBelow": 99,
+    "source": "_reference.pptx export",
+    "crop": [
+      0.011250281257031425,
+      0.02,
+      0.9774994374859372,
+      0.9600000000000001
+    ]
+  },
+  "spec": {
+    "title": {
+      "text": "Project Status"
+    },
+    "plotArea": {
+      "plots": [
+        {
+          "type": "pie",
+          "dLbls": {
+            "showPercent": true
+          },
+          "series": [
+            {
+              "cat": [
+                "Red",
+                "Yellow",
+                "Green",
+                "Complete"
+              ],
+              "val": [
+                25,
+                5,
+                5,
+                15
+              ]
+            }
+          ]
+        }
+      ],
+      "axes": []
+    },
+    "legend": {
+      "position": "l"
+    }
+  }
+}

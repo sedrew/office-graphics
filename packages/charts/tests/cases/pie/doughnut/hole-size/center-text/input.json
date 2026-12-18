@@ -1,0 +1,58 @@
+{
+  "$comment": "Doughnut's own property (not a PowerPoint Add Chart Element item): holeSize + a centerText overlay in the hole.",
+  "width": 960,
+  "height": 530,
+  "theme": {
+    "fontFamily": "Unifont",
+    "fontSize": 12
+  },
+  "reference": {
+    "minMatch": 0,
+    "analyzeBelow": 99,
+    "source": "_reference.pptx export",
+    "crop": [
+      0.011250281257031425,
+      0.02,
+      0.9774994374859372,
+      0.9600000000000001
+    ]
+  },
+  "spec": {
+    "title": {
+      "text": "Revenue by region"
+    },
+    "plotArea": {
+      "plots": [
+        {
+          "type": "doughnut",
+          "holeSize": 62,
+          "centerText": "$4.2M\ntotal",
+          "dLbls": {
+            "showCatName": true,
+            "showPercent": true
+          },
+          "series": [
+            {
+              "cat": [
+                "EMEA",
+                "Americas",
+                "APAC",
+                "Other"
+              ],
+              "val": [
+                42,
+                31,
+                19,
+                8
+              ]
+            }
+          ]
+        }
+      ],
+      "axes": []
+    },
+    "legend": {
+      "position": "r"
+    }
+  }
+}

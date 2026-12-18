@@ -1,0 +1,50 @@
+{
+  "width": 960,
+  "height": 530,
+  "theme": {
+    "fontFamily": "Unifont",
+    "fontSize": 12
+  },
+  "spec": {
+    "title": {
+      "text": "Project Status"
+    },
+    "plotArea": {
+      "plots": [
+        {
+          "type": "pie",
+          "dLbls": {
+            "showCatName": true
+          },
+          "series": [
+            {
+              "cat": [
+                "Red",
+                "Yellow",
+                "Green",
+                "Complete"
+              ],
+              "val": [
+                25,
+                5,
+                5,
+                15
+              ]
+            }
+          ]
+        }
+      ],
+      "axes": []
+    }
+  },
+  "reference": {
+    "source": "_reference.pptx export",
+    "crop": [
+      0.011250281257031425,
+      0.02,
+      0.9774994374859372,
+      0.9600000000000001
+    ],
+    "minMatch": 0
+  }
+}

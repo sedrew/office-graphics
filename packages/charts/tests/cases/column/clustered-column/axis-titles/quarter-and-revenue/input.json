@@ -1,0 +1,93 @@
+{
+  "width": 960,
+  "height": 530,
+  "theme": {
+    "fontFamily": "Unifont",
+    "fontSize": 12
+  },
+  "reference": {
+    "minMatch": 0,
+    "analyzeBelow": 99,
+    "source": "_reference.pptx export",
+    "crop": [
+      0.011250281257031425,
+      0.02,
+      0.9774994374859372,
+      0.9600000000000001
+    ]
+  },
+  "spec": {
+    "title": {
+      "text": "Quarterly revenue by region"
+    },
+    "categories": [
+      "Q1",
+      "Q2",
+      "Q3",
+      "Q4"
+    ],
+    "plotArea": {
+      "plots": [
+        {
+          "type": "bar",
+          "barDir": "col",
+          "grouping": "clustered",
+          "dLbls": {
+            "showVal": true
+          },
+          "series": [
+            {
+              "tx": "Plan",
+              "spPr": {
+                "fill": {
+                  "color": "#4472C4"
+                }
+              },
+              "val": [
+                10,
+                20,
+                15,
+                30
+              ]
+            },
+            {
+              "tx": "Actual",
+              "spPr": {
+                "fill": {
+                  "color": "#ED7D31"
+                }
+              },
+              "val": [
+                12,
+                18,
+                22,
+                25
+              ]
+            }
+          ]
+        }
+      ],
+      "axes": [
+        {
+          "id": 0,
+          "kind": "cat",
+          "axPos": "b",
+          "title": {
+            "text": "Quarter"
+          }
+        },
+        {
+          "id": 1,
+          "kind": "val",
+          "axPos": "l",
+          "title": {
+            "text": "Revenue, $M"
+          }
+        }
+      ]
+    },
+    "legend": {
+      "position": "b"
+    }
+  }
+}

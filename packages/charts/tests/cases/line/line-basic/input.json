@@ -1,0 +1,75 @@
+{
+  "$comment": "PptxGenJS demo chart23 (Fediverse Statistics) — single line + markers.",
+  "width": 960,
+  "height": 530,
+  "theme": {
+    "fontFamily": "Unifont",
+    "fontSize": 12
+  },
+  "reference": {
+    "minMatch": 0,
+    "analyzeBelow": 99,
+    "source": "_reference.pptx export",
+    "crop": [
+      0.011250281257031425,
+      0.02,
+      0.9774994374859372,
+      0.9600000000000001
+    ]
+  },
+  "spec": {
+    "title": {
+      "text": "Fediverse Statistics"
+    },
+    "categories": [
+      "2019-01",
+      "2019-11",
+      "2020-03",
+      "2020-07",
+      "2020-11",
+      "2021-05"
+    ],
+    "plotArea": {
+      "plots": [
+        {
+          "type": "line",
+          "grouping": "standard",
+          "marker": true,
+          "series": [
+            {
+              "tx": "Total Users",
+              "spPr": {
+                "fill": {
+                  "color": "#7AB800"
+                }
+              },
+              "val": [
+                659873,
+                743112,
+                1523817,
+                1789023,
+                1987450,
+                2543912
+              ]
+            }
+          ]
+        }
+      ],
+      "axes": [
+        {
+          "id": 0,
+          "kind": "cat",
+          "axPos": "b"
+        },
+        {
+          "id": 1,
+          "kind": "val",
+          "axPos": "l"
+        }
+      ]
+    },
+    "legend": {
+      "position": "r"
+    }
+  }
+}

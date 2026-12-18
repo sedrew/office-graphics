@@ -1,0 +1,90 @@
+{
+  "width": 960,
+  "height": 530,
+  "theme": {
+    "fontFamily": "Unifont",
+    "fontSize": 12
+  },
+  "reference": {
+    "minMatch": 0,
+    "analyzeBelow": 99,
+    "source": "_reference.pptx export",
+    "crop": [
+      0.011250281257031425,
+      0.02,
+      0.9774994374859372,
+      0.9600000000000001
+    ]
+  },
+  "spec": {
+    "title": {
+      "text": "Sales by region"
+    },
+    "categories": [
+      "North America",
+      "Europe",
+      "Asia Pacific",
+      "Latin America",
+      "MEA"
+    ],
+    "plotArea": {
+      "plots": [
+        {
+          "type": "bar",
+          "barDir": "bar",
+          "grouping": "clustered",
+          "dLbls": {
+            "showVal": true
+          },
+          "series": [
+            {
+              "tx": "2024",
+              "spPr": {
+                "fill": {
+                  "color": "#4472C4"
+                }
+              },
+              "val": [
+                42,
+                38,
+                55,
+                18,
+                12
+              ]
+            },
+            {
+              "tx": "2025",
+              "spPr": {
+                "fill": {
+                  "color": "#ED7D31"
+                }
+              },
+              "val": [
+                48,
+                41,
+                63,
+                22,
+                16
+              ]
+            }
+          ]
+        }
+      ],
+      "axes": [
+        {
+          "id": 0,
+          "kind": "cat",
+          "axPos": "l"
+        },
+        {
+          "id": 1,
+          "kind": "val",
+          "axPos": "b"
+        }
+      ]
+    },
+    "legend": {
+      "position": "b"
+    }
+  }
+}
