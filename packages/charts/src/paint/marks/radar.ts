@@ -3,18 +3,29 @@
  *
  *   standard → closed line
  *   marker   → closed line + point markers
- *   filled   → translucent polygon + line
+ *   filled   → filled polygon, outlined only by the series' own `spPr.line`
+ *              (PowerPoint draws a filled radar like an area: opaque, no line)
  *
  * A blank value drops that vertex (the polygon connects across).
  */
 import type { Pt } from 'core/geometry/types.js'
 import type { RadarGeometry } from 'core/geometry/radar.js'
 import { linePath } from 'core/geometry/spline.js'
-import type { Surface } from '../../surface/types.js'
+import type { Paint, Stroke, Surface } from '../../surface/types.js'
+import { drawMarker, type MarkerStyle } from './line.js'
+
+/** A radar series line with no width of its own, pt. */
+const LINE_WIDTH = 2.25
 
 export interface RadarSeriesDraw {
   values: (number | null)[]
   color: string
+  /** `spPr.fill` of a filled radar (with its alpha); `null` = no fill; absent = solid `color`. */
+  fill?: Paint | null
+  /** `spPr.line`; `null` = no line; absent = `color` at 2.25 pt (a filled radar: no line). */
+  line?: Stroke | null
+  /** The series' own marker (`marker` style); absent = a white-ringed dot. */
+  marker?: MarkerStyle
 }
 
 export function drawRadar(
@@ -32,18 +43,22 @@ export function drawRadar(
     }
     if (pts.length < 2) continue
 
-    const stroke = { paint: { kind: 'solid' as const, color: s.color }, width: 2, join: 'round' as const }
+    const own: Stroke | undefined = s.line ? { join: 'round', ...s.line } : undefined
     if (style === 'filled') {
-      surface.polygon(pts, { fill: { kind: 'solid', color: s.color }, stroke })
-    } else {
+      const fill = s.fill === null ? undefined : (s.fill ?? { kind: 'solid' as const, color: s.color })
+      if (fill || own) surface.polygon(pts, { fill, stroke: own })
+    } else if (s.line !== null) {
+      const stroke: Stroke = own ?? { paint: { kind: 'solid', color: s.color }, width: LINE_WIDTH, join: 'round' }
       surface.path(linePath([...pts, pts[0]]), { stroke })
     }
     if (style === 'marker') {
       for (const p of pts) {
-        surface.circle(p, 2.75, {
-          fill: { kind: 'solid', color: s.color },
-          stroke: { paint: { kind: 'solid', color: '#FFFFFF' }, width: 1 },
-        })
+        if (s.marker) drawMarker(surface, p, s.marker)
+        else
+          surface.circle(p, 2.75, {
+            fill: { kind: 'solid', color: s.color },
+            stroke: { paint: { kind: 'solid', color: '#FFFFFF' }, width: 1 },
+          })
       }
     }
   }

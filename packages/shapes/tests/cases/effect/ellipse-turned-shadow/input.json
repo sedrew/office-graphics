@@ -1,0 +1,5 @@
+{
+  "spec": { "preset": "ellipse", "w": 100, "h": 70, "rotation": 30,
+    "fill": { "type": "solid", "color": "#4472C4" },
+    "effects": [{ "kind": "outerShadow", "blurRad": 0, "dist": 0, "dir": 0, "sy": 0.5, "algn": "b", "color": "#C00000" }] }
+}

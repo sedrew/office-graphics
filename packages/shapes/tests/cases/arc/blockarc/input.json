@@ -1,0 +1,21 @@
+{
+  "spec": {
+    "preset": "blockArc",
+    "w": 180,
+    "h": 180,
+    "adj": [
+      180,
+      0,
+      0.25
+    ],
+    "fill": {
+      "type": "solid",
+      "color": "#CAD8EF"
+    },
+    "stroke": {
+      "color": "#4FAD5B",
+      "width": 1
+    }
+  },
+  "minMatch": 99
+}

@@ -19,6 +19,12 @@ export type {
   Fill,
   SolidFill,
   LinearGradientFill,
+  PathGradientFill,
+  PatternFill,
+  PictureFill,
+  GroupFill,
+  BlipEffect,
+  FillToRect,
   Stroke,
   Effect,
   CustomGeometry,
@@ -44,6 +50,7 @@ export {
   type DrawingMLReflection,
 } from './drawingml.js'
 export { buildFilter, type FilterResult } from './effect-svg.js'
+export { blipFilter, colorAt } from './fill-svg.js'
 
 export {
   rect,

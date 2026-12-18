@@ -9,9 +9,10 @@
 import type { Box, Pt } from 'core/geometry/types.js'
 import { linePath, smoothPath } from 'core/geometry/spline.js'
 import type { Stroke, Surface } from '../../surface/types.js'
+import type { MarkerSymbol } from '../../markers.js'
 
 export interface MarkerStyle {
-  symbol: 'circle' | 'square' | 'diamond' | 'triangle' | 'x' | 'plus' | 'none'
+  symbol: MarkerSymbol
   size: number
   fill: string
   line: Stroke | null
@@ -27,6 +28,8 @@ export interface LineMarkInput {
   smooth: boolean
   connectGaps: boolean
   marker: MarkerStyle | null
+  /** The series line's own join / compound / arrow ends (`spPr/a:ln`). */
+  extras?: Pick<Stroke, 'join' | 'miterLimit' | 'compound' | 'head' | 'tail'>
 }
 
 function runs(points: (Pt | null)[], connectGaps: boolean): Pt[][] {
@@ -52,17 +55,19 @@ export function drawMarker(surface: Surface, p: Pt, m: MarkerStyle): void {
     case 'square':
       surface.rect({ x: p.x - r, y: p.y - r, w: m.size, h: m.size }, style)
       break
-    case 'diamond':
+    case 'diamond': {
+      const d = r
       surface.polygon(
         [
-          { x: p.x, y: p.y - r },
-          { x: p.x + r, y: p.y },
-          { x: p.x, y: p.y + r },
-          { x: p.x - r, y: p.y },
+          { x: p.x, y: p.y - d },
+          { x: p.x + d, y: p.y },
+          { x: p.x, y: p.y + d },
+          { x: p.x - d, y: p.y },
         ],
         style,
       )
       break
+    }
     case 'triangle':
       surface.polygon(
         [
@@ -73,10 +78,22 @@ export function drawMarker(surface: Surface, p: Pt, m: MarkerStyle): void {
         style,
       )
       break
+    case 'dash':
+      surface.rect({ x: p.x - r, y: p.y - m.size / 8, w: m.size, h: m.size / 4 }, style)
+      break
+    case 'dot':
+      surface.rect({ x: p.x - m.size / 8, y: p.y - m.size / 8, w: m.size / 4, h: m.size / 4 }, style)
+      break
+    case 'star':
     case 'plus':
     case 'x': {
       const s: Stroke = m.line ?? { paint: { kind: 'solid', color: m.fill }, width: 1.5 }
-      if (m.symbol === 'plus') {
+      if (m.symbol === 'star') {
+        // an asterisk: the x plus a vertical stroke
+        surface.line({ x: p.x - r, y: p.y - r }, { x: p.x + r, y: p.y + r }, s)
+        surface.line({ x: p.x - r, y: p.y + r }, { x: p.x + r, y: p.y - r }, s)
+        surface.line({ x: p.x, y: p.y - r }, { x: p.x, y: p.y + r }, s)
+      } else if (m.symbol === 'plus') {
         surface.line({ x: p.x - r, y: p.y }, { x: p.x + r, y: p.y }, s)
         surface.line({ x: p.x, y: p.y - r }, { x: p.x, y: p.y + r }, s)
       } else {
@@ -97,10 +114,12 @@ export function drawLine(surface: Surface, inp: LineMarkInput): void {
     dash: inp.dash,
     cap: 'round',
     join: 'round',
+    // only what the series sets (an undefined join must not undo the round one)
+    ...Object.fromEntries(Object.entries(inp.extras ?? {}).filter(([, v]) => v != null)),
   }
   surface.clipRect(inp.plot, () => {
     for (const run of runs(inp.points, inp.connectGaps)) {
-      if (run.length < 2) continue
+      if (run.length < 2 || inp.width <= 0) continue
       if (inp.smooth) surface.path(smoothPath(run), { stroke })
       else surface.path(linePath(run), { stroke })
     }

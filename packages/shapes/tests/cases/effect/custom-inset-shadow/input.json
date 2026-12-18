@@ -1,0 +1,6 @@
+{
+  "spec": { "preset": "rect", "w": 90, "h": 90,
+    "custom": { "paths": [{ "w": 100, "h": 100, "cmds": [["M", 50, 20], ["L", 80, 50], ["L", 50, 80], ["L", 20, 50], ["Z"]] }] },
+    "fill": { "type": "solid", "color": "#4472C4" },
+    "effects": [{ "kind": "outerShadow", "blurRad": 0, "dist": 0, "dir": 0, "sy": -1, "algn": "b", "color": "#C00000", "alpha": 0.5 }] }
+}

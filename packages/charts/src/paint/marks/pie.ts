@@ -4,21 +4,42 @@
  * `model.series` holds the ring(s): one for a pie or single-ring doughnut,
  * N (inner→outer) for a multi-ring doughnut. The hole→outer band is split into
  * equal-width rings; slices get a thin white separator (PowerPoint default).
- * Labels sit just outside the outermost ring; `centerText` fills the hole.
- * Outside-label collision avoidance is a later refinement.
+ * Labels go on the outermost ring, each point by its own `c:dLbl` merged over
+ * the labels (`pointDl`): text, position (`ctr` / `inEnd` / `bestFit` inside,
+ * `outEnd` outside), frame / key / shape, a manual offset (with a leader from
+ * the slice's rim, `showLeaderLines`), a fixed size. `centerText` fills the hole.
  */
-import type { Box } from 'core/geometry/types.js'
+import type { Box, Pt } from 'core/geometry/types.js'
 import { pieSlices, type PieSlice } from 'core/geometry/arc.js'
 import { makeFormatter } from '../../format.js'
 import type { MeasureText, MeasuredText } from '../../measure/text.js'
 import type { Paint, Stroke, Surface, TextRunLike } from '../../surface/types.js'
 import type { ChartModel } from '../../resolve.js'
 import { DEFAULTS } from '../../spec.js'
+import { pointDl, labelText } from '../parts/label-content.js'
+import { labelFont as dlFont, labelExtras } from '../parts/label-look.js'
+import { measureLabel, drawLabel, drawLeader, type LabelSpec } from '../parts/data-labels.js'
 
 const LABEL_GAP = 12
 const SEPARATOR = { paint: { kind: 'solid' as const, color: '#FFFFFF' }, width: 1 }
 
-export function drawPie(model: ChartModel, surface: Surface, plot: Box, measure: MeasureText): void {
+/** One slice label ready to place: its outer size, and how to draw it into a box (offset applied there). */
+export interface PieLabel {
+  w: number
+  h: number
+  lines?: number
+  spec?: LabelSpec
+  draw: (box: Box, anchor: Pt) => void
+}
+
+export interface PieOpts {
+  /** Wrap labels wider than this, pt (a fifth of the chart less the insets). */
+  wrap?: number
+  /** The chart's size, pt — `manualLayout` / `c15:layout` fractions are of it. */
+  chart?: { w: number; h: number }
+}
+
+export function drawPie(model: ChartModel, surface: Surface, plot: Box, measure: MeasureText, opts: PieOpts = {}): void {
   const pie = model.pie
   const rings = model.series
   if (!pie || rings.length === 0) return
@@ -27,32 +48,45 @@ export function drawPie(model: ChartModel, surface: Surface, plot: Box, measure:
   const outerVals = outer.values.map((v) => (v == null || !Number.isFinite(v) ? 0 : v))
 
   const labels = pie.dLbls
-  const showLabels =
-    !!labels && !!(labels.showVal || labels.showPercent || labels.showCatName || labels.showSerName)
-  const labelFont: Omit<TextRunLike, 'text'> = {
-    fontFamily: labels?.txPr?.fontFamily ?? model.theme.fontFamily,
-    fontSize: labels?.txPr?.fontSize ?? (model.theme.fontSize ?? DEFAULTS.labelFontSize),
-    bold: labels?.txPr?.bold,
-    italic: labels?.txPr?.italic,
-    color: labels?.txPr?.color ?? model.theme.fontColor,
-  }
-  const fmt = makeFormatter(labels?.numFmt)
-  const sep = labels?.separator ?? ' '
   const outerTotal = outerVals.reduce((a, b) => a + (b > 0 ? b : 0), 0) || 1
-  const labelText = (i: number, v: number): string => {
-    if (!showLabels) return ''
-    const parts: string[] = []
-    if (labels!.showCatName) parts.push(String(model.categories[i] ?? ''))
-    if (labels!.showVal) parts.push(fmt(v))
-    if (labels!.showPercent) parts.push(Math.round((Math.max(v, 0) / outerTotal) * 100) + '%')
-    return parts.join(sep)
+  const sliceColor = (i: number): string => {
+    const f = outer.pointFills?.[i] ?? (pie.varyColors ? { kind: 'solid' as const, color: pie.sliceColors[i] ?? '#4472C4' } : outer.fill)
+    return f && f.kind === 'solid' ? f.color : outer.color
   }
-  const measuredLabels = outerVals.map((v, i) => {
+  const labelItems: (PieLabel | null)[] = outerVals.map((v, i) => {
     // a hidden slice (`dPt` fill 'none' — the gauge remainder) gets no label
-    const t = outer.pointFills?.[i] === null ? '' : labelText(i, v)
-    return t ? measure([{ text: t, ...labelFont }]) : null
+    if (outer.pointFills?.[i] === null) return null
+    const dl = pointDl(labels, i)
+    if (!dl) return null
+    // no `c:separator`: PowerPoint breaks a pie label's parts onto lines (Office's pie default)
+    const runs = labelText(
+      dl.separator == null ? { ...dl, separator: '\n' } : dl,
+      {
+        series: outer.name,
+        category: String(model.categories[i] ?? ''),
+        value: makeFormatter(dl.numFmt)(v),
+        percent: Math.round((Math.max(v, 0) / outerTotal) * 100) + '%',
+        range: outer.labelRange?.[i] ?? undefined,
+      },
+      dlFont(dl, model.theme),
+    )
+    if (!runs.some((r) => r.text)) return null
+    const spec: LabelSpec = { runs, position: dl.position ?? 'bestFit', maxWidth: opts.wrap, ...labelExtras(dl, model.theme, sliceColor(i), true, opts.chart ?? { w: 0, h: 0 }) }
+    const { t, pad, m, lines } = measureLabel(measure, spec)
+    return {
+      w: m.w,
+      h: m.h,
+      lines,
+      spec,
+      draw: (b: Box, anchor: Pt) => {
+        const box = spec.offset ? { ...b, x: b.x + spec.offset.dx, y: b.y + spec.offset.dy } : b
+        drawLabel(surface, t, box, spec, pad, anchor)
+        if (spec.offset) drawLeader(surface, anchor, box, spec.leader)
+      },
+    }
   })
-  const maxLabelW = measuredLabels.reduce((m, x) => Math.max(m, x?.w ?? 0), 0)
+  const showLabels = labelItems.some((x) => x != null)
+  const labelFontSize = (labels && dlFont(labels, model.theme).fontSize) ?? DEFAULTS.labelFontSize
   // widest explosion pulls the ring (and its labels) outward too
   const maxExplode = pie.explodeByRing.reduce(
     (mx, ring) => Math.max(mx, ...ring, 0),
@@ -101,31 +135,29 @@ export function drawPie(model: ChartModel, surface: Surface, plot: Box, measure:
       surface.path(sl.path, { fill, stroke: own === null ? undefined : (own ?? stroke) })
     }
 
-    // labels only on the outermost ring
+    // labels only on the outermost ring, grouped by each point's position:
+    // `ctr` (and any but `outEnd` on a doughnut) — the middle of the ring;
+    // `inEnd` / `bestFit` (PowerPoint's best fit is inside, against the rim);
+    // `outEnd` — outside, de-collided per side, with leaders
     if (showLabels && ri === rings.length - 1) {
-      const pos = labels?.position
-      // valid `c:dLblPos` values for pie/doughnut: ctr, inEnd, outEnd, bestFit
-      // (`inBase` is bar/column only). No position = best fit, which PowerPoint
-      // resolves to INSIDE the slice, against the rim — or, on a doughnut, to
-      // the middle of the ring.
       const ring1 = holeR > 0
-      if (pos === 'ctr' || (ring1 && pos !== 'outEnd')) {
-        drawInsideLabels(surface, slices, measuredLabels, { cx, cy, radius: (ringInner + ringOuter) / 2 })
-      } else if (pos !== 'outEnd') {
-        drawInsideLabels(surface, slices, measuredLabels, { cx, cy, rim: ringOuter, fontSize: labelFont.fontSize ?? DEFAULTS.labelFontSize })
-      } else {
-        drawOuterLabels(surface, slices, measuredLabels, {
-          cx,
-          cy,
-          ringOuter,
-          explode: pie.explodeByRing[ri] ?? [],
-          // outside labels may use the ring `paintChart` left around the
-          // shrunk plot square (side / 1.15 → 7.5 % on every side)
-          top: plot.y - plot.h * 0.075 + 1,
-          bottom: plot.y + plot.h * 1.075 - 1,
-          leader: { paint: { kind: 'solid', color: model.theme.axisColor }, width: 1 },
-        })
+      const mode = (it: PieLabel | null) => {
+        const pos = it?.spec?.position
+        return pos === 'ctr' || (ring1 && pos !== 'outEnd') ? 'mid' : pos !== 'outEnd' ? 'rim' : 'out'
       }
+      const only = (k: string) => labelItems.map((it) => (it && mode(it) === k ? it : null))
+      drawInsideLabels(surface, slices, only('mid'), { cx, cy, radius: (ringInner + ringOuter) / 2, ringOuter })
+      drawInsideLabels(surface, slices, only('rim'), { cx, cy, rim: ringOuter, fontSize: labelFontSize, ringOuter })
+      drawOuterLabels(surface, slices, only('out'), {
+        cx,
+        cy,
+        ringOuter,
+        explode: pie.explodeByRing[ri] ?? [],
+        // outside labels may use the ring `paintChart` left around the
+        // shrunk plot square (side / 1.15 → 7.5 % on every side)
+        top: plot.y - plot.h * 0.075 + 1,
+        bottom: plot.y + plot.h * 1.075 - 1,
+      })
     }
   })
 
@@ -145,11 +177,10 @@ interface LabelOpts {
   explode: number[]
   top: number
   bottom: number
-  leader: Stroke
 }
 
 interface Placed {
-  m: MeasuredText
+  m: PieLabel
   side: 'l' | 'r'
   /** ring-edge point the leader starts from */
   anchor: { x: number; y: number }
@@ -160,12 +191,12 @@ interface Placed {
 }
 
 /** `ctr` / `inEnd` — centered on each slice's own midpoint at a fixed radius, no leader. */
-function drawInsideLabels(
+export function drawInsideLabels(
   surface: Surface,
   slices: PieSlice[],
-  measured: (MeasuredText | null)[],
-  /** `radius`: label centres on that circle. `rim`: label boxes tucked just inside it. */
-  o: { cx: number; cy: number; radius?: number; rim?: number; fontSize?: number },
+  measured: (MeasuredText | PieLabel | null)[],
+  /** `radius`: label centres on that circle. `rim`: label boxes tucked just inside it. `ringOuter`: the rim a moved label's leader starts from. */
+  o: { cx: number; cy: number; radius?: number; rim?: number; fontSize?: number; ringOuter?: number },
 ): void {
   for (const sl of slices) {
     const m = measured[sl.index]
@@ -174,18 +205,23 @@ function drawInsideLabels(
     const dy = -Math.cos(sl.midAngle)
     // against the rim: the box's far side stops 4 pt short of the circle
     // (measured on PowerPoint 16.93 — a 12 pt "50%" ends 3.8 pt inside)
-    const radius =
-      o.radius ?? o.rim! - 4 - (Math.abs(dx) * m.w) / 2 - (Math.abs(dy) * (o.fontSize ?? m.h)) / 2
+    // the vertical extent: one font size for a single line, plus the extra lines' height
+    const lines = m.lines ?? 1
+    const vext = o.fontSize != null ? o.fontSize + (m.h * (lines - 1)) / lines : m.h
+    const radius = o.radius ?? o.rim! - 4 - (Math.abs(dx) * m.w) / 2 - (Math.abs(dy) * vext) / 2
     const x = o.cx + radius * dx
     const y = o.cy + radius * dy
-    surface.text(m.layout, { x: x - m.w / 2, y: y - m.h / 2 })
+    const box = { x: x - m.w / 2, y: y - m.h / 2, w: m.w, h: m.h }
+    const R = o.ringOuter ?? o.rim ?? radius
+    if ('draw' in m) m.draw(box, { x: o.cx + R * dx, y: o.cy + R * dy })
+    else surface.text(m.layout, box)
   }
 }
 
 function drawOuterLabels(
   surface: Surface,
   slices: PieSlice[],
-  measured: (MeasuredText | null)[],
+  measured: (PieLabel | null)[],
   o: LabelOpts,
 ): void {
   const lr = o.ringOuter + LABEL_GAP
@@ -232,14 +268,12 @@ function drawOuterLabels(
     for (const it of group) {
       const cyLbl = it.y + it.m.h / 2
       const textX = it.side === 'l' ? it.edgeX - it.m.w : it.edgeX
-      surface.text(it.m.layout, { x: textX, y: it.y })
-      // leader line only when the label was nudged off its ideal spot
-      if (Math.abs(cyLbl - it.idealY) > 3) {
+      it.m.draw({ x: textX, y: it.y, w: it.m.w, h: it.m.h }, it.anchor)
+      // leader line only when the label was nudged off its ideal spot (and leaders are on)
+      const leader = it.m.spec?.leader
+      if (leader && !it.m.spec?.offset && Math.abs(cyLbl - it.idealY) > 3) {
         const elbowX = it.side === 'l' ? it.edgeX + 3 : it.edgeX - 3
-        surface.polyline(
-          [it.anchor, { x: elbowX, y: cyLbl }, { x: it.edgeX, y: cyLbl }],
-          o.leader,
-        )
+        surface.polyline([it.anchor, { x: elbowX, y: cyLbl }, { x: it.edgeX, y: cyLbl }], leader)
       }
     }
   }

@@ -1,0 +1,18 @@
+{
+  "spec": {
+    "preset": "snip1Rect",
+    "w": 220,
+    "h": 130,
+    "adj": [
+      0.2
+    ],
+    "fill": {
+      "type": "solid",
+      "color": "#CAD8EF"
+    },
+    "stroke": {
+      "color": "#4FAD5B",
+      "width": 1
+    }
+  }
+}

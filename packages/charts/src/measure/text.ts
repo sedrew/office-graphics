@@ -102,11 +102,37 @@ export async function createRichTextMeasure(): Promise<MeasureText> {
 /** @deprecated Use {@link createRichTextMeasure}. */
 export const createVyazMeasure = createRichTextMeasure
 
+/** Small capitals: lower-case letters as capitals at this fraction of the size (PowerPoint). */
+const SMALL_CAPS = 0.8
+
+/**
+ * Runs → vyaz paragraphs: a `\n` starts a new paragraph; small caps split a
+ * run into full-size capitals and smaller ones for its lower-case letters.
+ */
+export function toParagraphs(runs: TextRunLike[]): TextRunLike[][] {
+  const paras: TextRunLike[][] = [[]]
+  for (const r of runs) {
+    r.text.split('\n').forEach((part, k) => {
+      if (k > 0) paras.push([])
+      if (!part) return
+      if (r.caps !== 'small') {
+        paras[paras.length - 1].push({ ...r, text: part })
+        return
+      }
+      for (const m of part.match(/[^a-zа-яё]+|[a-zа-яё]+/g) ?? []) {
+        const lower = /[a-zа-яё]/.test(m)
+        paras[paras.length - 1].push({ ...r, caps: undefined, text: m.toUpperCase(), fontSize: lower ? r.fontSize * SMALL_CAPS : r.fontSize })
+      }
+    })
+  }
+  return paras
+}
+
 function buildVyazMeasure(mod: any): MeasureText {
   const { layoutTextFrame, DEFAULT_PARAGRAPH_STYLE } = mod
 
   return (runs, opts = {}) => {
-    const children = runs.map((r) => ({
+    const child = (r: TextRunLike) => ({
       type: 'text' as const,
       text: r.text,
       fontFamily: r.fontFamily || 'Arial',
@@ -114,17 +140,24 @@ function buildVyazMeasure(mod: any): MeasureText {
       fontWeight: r.bold ? 'bold' : 'normal',
       fontStyle: r.italic ? 'italic' : 'normal',
       color: r.color || '#000000',
-    }))
+      ...(r.underline ? { underline: true } : {}),
+      ...(r.strike ? { strikethrough: true } : {}),
+      ...(r.baseline ? { script: r.baseline > 0 ? 'super' : 'sub' } : {}),
+      ...(r.spacing ? { letterSpacing: r.spacing * PX_PER_PT } : {}),
+      ...(r.caps === 'all' ? { textTransform: 'uppercase' } : {}),
+    })
     const alignment = opts.align === 'c' ? 'center' : opts.align === 'r' ? 'right' : 'left'
-    const paragraph = {
+    const paras = toParagraphs(runs)
+    const flat = paras.flat()
+    const paragraphs = paras.map((p) => ({
       style: { ...DEFAULT_PARAGRAPH_STYLE, alignment, spaceBefore: 0, spaceAfter: 0 },
-      children,
-    }
+      children: p.length ? p.map(child) : [child({ ...(runs[0] ?? { fontFamily: 'Arial', fontSize: 12, color: '#000' }), text: ' ' })],
+    }))
     const wrap = opts.wrap ?? opts.maxWidth != null
     const frame = {
       width: opts.maxWidth != null ? opts.maxWidth * PX_PER_PT : undefined,
       wrap,
-      paragraphs: [paragraph],
+      paragraphs,
     }
     const res = layoutTextFrame(frame, { mode: 'office', onMissingFont: 'substitute' })
 
@@ -136,16 +169,23 @@ function buildVyazMeasure(mod: any): MeasureText {
         const st = sp.style ?? {}
         // vyaz `Span.x` is absolute within the frame (already includes the
         // line's alignment offset), despite the "offset from Line.x" doc.
+        // a sub / superscript span carries its own (smaller) size and baseline shift
+        const src = paras[sp.pIdx]?.[sp.itemIndex] ?? flat[0]
+        const scripted = !!st.script && st.script !== 'normal'
         spans.push({
           x: sp.x * PT_PER_PX,
-          y: baseY,
+          y: baseY + (scripted ? (sp.fontMetrics?.baselineOffset ?? 0) * PT_PER_PX : 0),
+          w: sp.width * PT_PER_PX,
           run: {
-            text: sp.text,
+            text: st.textTransform === 'uppercase' ? sp.text.toUpperCase() : sp.text,
             fontFamily: st.fontFamily || 'Arial',
-            fontSize: (st.fontSize ?? sp.fontMetrics?.fontSize ?? 12) * PT_PER_PX,
+            fontSize: ((scripted ? sp.fontMetrics?.fontSize : undefined) ?? st.fontSize ?? sp.fontMetrics?.fontSize ?? 12) * PT_PER_PX,
             bold: st.fontWeight === 'bold' || st.fontWeight >= 600,
             italic: st.fontStyle === 'italic',
             color: st.color || '#000000',
+            ...(src?.underline ? { underline: true } : {}),
+            ...(src?.strike ? { strike: true } : {}),
+            ...(src?.spacing ? { spacing: src.spacing } : {}),
           },
         })
       }

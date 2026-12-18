@@ -1,0 +1,19 @@
+{
+  "spec": {
+    "preset": "halfFrame",
+    "w": 190,
+    "h": 150,
+    "adj": [
+      0.11,
+      0.11
+    ],
+    "fill": {
+      "type": "solid",
+      "color": "#CAD8EF"
+    },
+    "stroke": {
+      "color": "#4FAD5B",
+      "width": 1
+    }
+  }
+}

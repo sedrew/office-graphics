@@ -3,6 +3,9 @@ export type {
   Paint,
   SolidPaint,
   LinearGradientPaint,
+  PathGradientPaint,
+  PatternPaint,
+  PicturePaint,
   GradientStop,
   Stroke,
   FillStroke,
@@ -13,5 +16,6 @@ export type {
   DrawMeta,
   LayerName,
 } from './types.js'
+export { paintColor } from './types.js'
 export { SvgSurface } from './svg.js'
 export { pathToD, num } from './path.js'

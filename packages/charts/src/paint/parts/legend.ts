@@ -9,13 +9,22 @@
 import type { Box, Pt } from 'core/geometry/types.js'
 import type { MeasureText } from '../../measure/text.js'
 import type { ChartTheme } from '../../theme.js'
-import type { Surface, TextLayout } from '../../surface/types.js'
+import type { Surface, TextLayout, TextRunLike } from '../../surface/types.js'
 import { DEFAULTS } from '../../spec.js'
+import type { MarkerSymbol } from '../../markers.js'
+import { drawMarker } from '../marks/line.js'
 
 export interface LegendEntryModel {
   label: string
   color: string
-  marker: 'box' | 'line'
+  /** The entry's own text (`c:legendEntry/c:txPr`). */
+  font?: Omit<TextRunLike, 'text'>
+  /** `none`: a series that draws neither line nor marker (stock) — the key's room stays empty. */
+  marker: 'box' | 'line' | 'none' | 'symbol'
+  /** The series' marker on the key. */
+  symbol?: { symbol: MarkerSymbol; size: number; fill: string }
+  /** A `line` key's width (default 2.25 pt). */
+  lineWidth?: number
 }
 
 // Legend metrics measured on PowerPoint 16.93 (`tests/layout`), all relative to
@@ -27,8 +36,8 @@ export interface LegendEntryModel {
 //   flowed  (t / b):  width = 1.2 × Σ(key block + label) — the spare 20 % is
 //                     split into n + 1 equal gaps; height = one row
 const rowPitch = (fs: number) => 0.99 * fs + 6
-const KEY = 0.45
-const KEY_INSET = 0.225
+export const KEY = 0.45
+export const KEY_INSET = 0.225
 const LINE_KEY = 1
 const LINE_INSET = 0.5
 const SIDE_PAD = 3
@@ -40,7 +49,12 @@ export interface LegendPlacement {
   textAt: Pt
   textLayout: TextLayout
   color: string
-  marker: 'box' | 'line'
+  /** `none`: a series that draws neither line nor marker (stock) — the key's room stays empty. */
+  marker: 'box' | 'line' | 'none' | 'symbol'
+  /** The series' marker on the key. */
+  symbol?: { symbol: MarkerSymbol; size: number; fill: string }
+  /** A `line` key's width (default 2.25 pt). */
+  lineWidth?: number
 }
 
 export interface LegendLayout {
@@ -53,23 +67,28 @@ export interface LegendLayout {
 
 export function layoutLegend(
   entries: LegendEntryModel[],
-  pos: 'l' | 'r' | 't' | 'b',
+  pos: 'l' | 'r' | 't' | 'b' | 'tr',
   region: Box,
   measure: MeasureText,
   theme: ChartTheme,
+  /** `c:legend/c:txPr`, resolved. */
+  own?: Omit<TextRunLike, 'text'> | null,
 ): LegendLayout {
-  const fs = theme.fontSize ?? DEFAULTS.legendFontSize
-  const font = { fontFamily: theme.fontFamily, fontSize: fs, color: theme.fontColor }
+  const fs = own?.fontSize ?? theme.fontSize ?? DEFAULTS.legendFontSize
+  const font = { fontFamily: theme.fontFamily, color: theme.fontColor, ...own, fontSize: fs }
   const rowH = rowPitch(fs)
   const items = entries.map((e) => {
-    const m = measure([{ text: e.label, ...font }])
+    const m = measure([{ text: e.label, ...font, ...e.font }])
+    // a lone marker (markers-only scatter) keys in a box's room (measured)
     const keyBlock = e.marker === 'line' ? (LINE_KEY + 2 * LINE_INSET) * fs : (KEY + 2 * KEY_INSET) * fs
     return { ...e, m, keyBlock, w: keyBlock + m.w }
   })
   const entry = (it: (typeof items)[number], x: number, y: number): LegendPlacement => {
     const cy = y + rowH / 2
     const swatch: Box =
-      it.marker === 'line'
+      it.marker === 'symbol'
+        ? { x: x + KEY_INSET * fs, y: cy, w: KEY * fs, h: 0 }
+        : it.marker === 'line'
         ? { x: x + LINE_INSET * fs, y: cy, w: LINE_KEY * fs, h: 0 }
         : { x: x + KEY_INSET * fs, y: cy - (KEY * fs) / 2, w: KEY * fs, h: KEY * fs }
     // `surface.text` places the block's top-left at `textAt`; centre it on the row
@@ -79,6 +98,8 @@ export function layoutLegend(
       textLayout: it.m.layout,
       color: it.color,
       marker: it.marker,
+      symbol: it.symbol,
+      lineWidth: it.lineWidth,
     }
   }
 
@@ -130,13 +151,22 @@ export function drawLegend(
 
   surface.group({ translate: { x: ox, y: oy } }, () => {
     layout.place.forEach((e, i) => {
-      if (e.marker === 'line') {
-        surface.line(
-          { x: e.swatch.x, y: e.swatch.y },
-          { x: e.swatch.x + e.swatch.w, y: e.swatch.y },
-          { paint: { kind: 'solid', color: e.color }, width: 2.25 },
-          { role: 'legend-swatch', entry: i },
-        )
+      if (e.marker === 'none') {
+        // no key glyph
+      } else if (e.marker === 'line' || e.marker === 'symbol') {
+        if (e.marker === 'line')
+          surface.line(
+            { x: e.swatch.x, y: e.swatch.y },
+            { x: e.swatch.x + e.swatch.w, y: e.swatch.y },
+            { paint: { kind: 'solid', color: e.color }, width: e.lineWidth ?? 2.25 },
+            { role: 'legend-swatch', entry: i },
+          )
+        // the series' marker in the middle of the key (PowerPoint)
+        if (e.symbol)
+          drawMarker(surface, { x: e.swatch.x + e.swatch.w / 2, y: e.swatch.y }, {
+            ...e.symbol,
+            line: { paint: { kind: 'solid', color: e.symbol.fill }, width: 0.75 },
+          })
       } else {
         surface.rect(e.swatch, { fill: { kind: 'solid', color: e.color }, r: 1 }, {
           role: 'legend-swatch',

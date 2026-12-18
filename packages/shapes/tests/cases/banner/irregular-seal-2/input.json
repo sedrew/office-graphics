@@ -1,0 +1,15 @@
+{
+  "spec": {
+    "preset": "irregularSeal2",
+    "w": 180,
+    "h": 180,
+    "fill": {
+      "type": "solid",
+      "color": "#CAD8EF"
+    },
+    "stroke": {
+      "color": "#4FAD5B",
+      "width": 1
+    }
+  }
+}

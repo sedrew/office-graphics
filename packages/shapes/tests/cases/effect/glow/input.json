@@ -1,0 +1,26 @@
+{
+  "spec": {
+    "preset": "roundRect",
+    "w": 200,
+    "h": 120,
+    "adj": [
+      0.14
+    ],
+    "fill": {
+      "type": "solid",
+      "color": "#FFFFFF"
+    },
+    "stroke": {
+      "color": "#4472C4",
+      "width": 2
+    },
+    "effects": [
+      {
+        "kind": "glow",
+        "rad": 12,
+        "color": "#4472C4",
+        "alpha": 0.9
+      }
+    ]
+  }
+}

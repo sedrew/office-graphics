@@ -1,0 +1,15 @@
+{
+  "spec": {
+    "preset": "star12",
+    "w": 170,
+    "h": 170,
+    "fill": {
+      "type": "solid",
+      "color": "#CAD8EF"
+    },
+    "stroke": {
+      "color": "#4FAD5B",
+      "width": 1
+    }
+  }
+}
