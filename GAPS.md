@@ -70,7 +70,7 @@ TODO в коде и сверке с типами / рендером (`charts/src
 | 4.4 | `dPt/marker`, `dPt/invertIfNegative`, `c14:invertSolidFillFmt` | `markers.ts`, `bar.ts` | S–M | P2 |
 | 4.5 | `showDLblsOverMax`; `dLblPos` у пузырьков / областей / радара / поверхности | `parts/data-labels.ts` | S–M | P3 |
 | 4.6 | `c15:datalabelsRange`, `showDataLabelsRange`, `dlblFieldTable` (`CELLREF`) | label-content | M | P3 |
-| 4.7 | `splitType` отсутствует у `ofPie` → Office: последние ⌈N/3⌉ точек (у нас «последние 3») | `paint/marks/ofpie.ts` | S | P2 |
+| 4.7 | `splitType` отсутствует у `ofPie` → по MS-OI: последние ⌈N/3⌉ точек; у нас «последние 3» по замеру PowerPoint 16.93 — противоречие, нужна проба с ручным XML без `splitType` | `resolve.ts` (`resolveOfPie`) | S | P2 |
 | 4.8 | `dispBlanksAs` — зависимость допустимых значений от типа (§3 SPEC-COVERAGE) | `resolve.ts` | S | P3 |
 | 4.9 | Текст: `u` кроме одинарного, `dblStrike`, `rPr/gradFill` / `ln` / `effectLst` / `highlight`, шрифты темы `+mn-lt`, `lnSpc` / `spcBef` / `spcAft`, `lstStyle` | `text-runs.ts`, `surface/svg.ts` | M–L | P3 |
 | 4.10 | Маркеры: `picture`, авто-размер у точечной (~10,5 pt) | `markers.ts` | S–M | P3 |
@@ -84,8 +84,8 @@ TODO в коде и сверке с типами / рендером (`charts/src
 
 | # | Что отсутствует | Где | Сложн. | Приор. |
 |---|---|---|---|---|
-| 5.1 | Line-callout'ы (`callout1–3`, `borderCallout*`, `accentCallout*`, `accentBorderCallout*`) игнорируют `adj` | `core/shape/presets.ts` (перевести на `DEF_DRIVEN`) | S–M | P2 |
-| 5.2 | `flowChartPredefinedProcess`, `flowChartInternalStorage` — нет внутренних линий | `core/shape/presets.ts` / `DEF_DRIVEN` | S | P2 |
+| 5.1 ✅ | Line-callout'ы (`callout1–3`, `borderCallout*`, `accentCallout*`, `accentBorderCallout*`) игнорируют `adj` | `core/shape/presets.ts` (перевести на `DEF_DRIVEN`) | S–M | P2 |
+| 5.2 ✅ | `flowChartPredefinedProcess`, `flowChartInternalStorage` — нет внутренних линий | `core/shape/presets.ts` / `DEF_DRIVEN` | S | P2 |
 | 5.3 | `toDrawingML` пишет только `glow` `innerShdw` `outerShdw` `reflection` `softEdge`; нет `blur`, `prstShdw`, `fillOverlay`, `effectDag`, `outerShdw/@rotWithShape` (CLAUDE.md утверждает «every effect» — расходится с кодом) | `shapes/src/drawingml.ts` | S–M | P2 |
 | 5.4 | `path="shape"` градиент — ступенчатое приближение 64 копиями | `fill-svg.ts` | M | P3 |
 | 5.5 | `blip` `hsl` / `tint` — приближение цветовой матрицей (нелинейно) | `fill-svg.ts` | — (предел SVG) | P4 |

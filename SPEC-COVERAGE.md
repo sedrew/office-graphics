@@ -49,9 +49,9 @@ PNG. Остаётся «Сохранить как рисунок → SVG» че�
 | Элемент | Значения по схеме | SVG | Экспорт | Charts | Примечание |
 |---|---|---|---|---|---|
 | `prstGeom` | `ST_ShapeType`, 187 пресетов | ✅ | ✅ | — | Все 187 + алиасы `snipRect`/`cube2`/`arc2`. Экспорт пишет полный `avLst` |
-| `prstGeom/avLst` | регуляторы пресета | 🟡 | ✅ | — | Line-callout'ы (`callout1–3`, `borderCallout*`, `accentCallout*`, `accentBorderCallout*`) игнорируют `adj` |
+| `prstGeom/avLst` | регуляторы пресета | ✅ | ✅ | — | Line-callout'ы — из определений ECMA-376: выноска следует `adj`, `callout*` без рамки, `borderCallout*` с рамкой |
 | `custGeom` | `moveTo` `lnTo` `arcTo` `quadBezTo` `cubicBezTo` `close`; `path/@fill`, `@stroke` | ✅ | ✅ | — | Дуги в экспорте превращаются в кубические кривые |
-| Внутренние линии пресетов | пути `fill="none"` | 🟡 | ✅ | — | `flowChartPredefinedProcess`, `flowChartInternalStorage` — только силуэт |
+| Внутренние линии пресетов | пути `fill="none"` | ✅ | ✅ | — | Все пресеты; `flowChartPredefinedProcess`, `flowChartInternalStorage` — из определений |
 | Грани 3D-пресетов | пути `fill="darken*"` / `"lighten*"` | ✅ | ✅ | — | `cube`, `can`, `bevel` и др. |
 | `xfrm/@rot`, `@flipH`, `@flipV` | | ✅ | ✅ | — | |
 

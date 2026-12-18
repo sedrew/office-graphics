@@ -283,7 +283,8 @@ export function renderShapeSVG(specIn: ShapeSpec, opts: RenderOpts = {}): Render
 
   // the drawn shape (turned / flipped), then the effects layered around it
   const body = `<g${rot}>${fillLayer}<path d="${d}" ${geom.paint?.fill === false ? 'fill="none"' : fill}${fillRule}${geom.paint?.stroke === false ? '' : stroke}/>${shadePaths}${detailPath}${geom.paint?.stroke === false ? '' : lineEls}</g>`
-  let view = unionBox(shapeBox, pathBox)
+  // detail lines may reach past the silhouette (a line callout's leader)
+  let view = geom.details?.length ? unionBox(unionBox(shapeBox, pathBox), pathBBox(geom.details)) : unionBox(shapeBox, pathBox)
   let content = body
   if (withFx) {
     // the fill and the line apart (inner shadows sit between them)

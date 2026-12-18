@@ -39,10 +39,10 @@
 | Свойство | SVG | Как в SVG |
 |---|---|---|
 | `prstGeom` — 187 пресетов + `snipRect` / `cube2` / `arc2` | ✅ | `<path d>` из `core/shape` |
-| `prstGeom/avLst` | 🟡 | Line-callout'ы (`callout1–3`, `borderCallout*`, `accentCallout*`, `accentBorderCallout*`) игнорируют `adj` |
+| `prstGeom/avLst` | ✅ | Line-callout'ы — из определений; выноска — `<path fill="none">`, viewBox её включает |
 | `custGeom` (M L A Q C Z, `path/@fill`, `@stroke`) | ✅ | Пути в одном `<path>`; дуги остаются SVG-дугами `A` |
 | Грани 3D-пресетов (`darken*` / `lighten*`) | ✅ | Отдельные `<path>` поверх силуэта, цвет — основной × k, обведены той же линией |
-| Внутренние линии пресетов (`fill="none"`) | 🟡 | `<path fill="none">` с линией фигуры; `flowChartPredefinedProcess` / `InternalStorage` — только силуэт |
+| Внутренние линии пресетов (`fill="none"`) | ✅ | `<path fill="none">` с линией фигуры |
 | `xfrm/@rot`, `@flipH`, `@flipV` | ✅ | `transform` на `<g>`: `rotate(…)` / `scale(±1 ±1)` вокруг центра |
 | Поля и область под эффекты | ✅ | `viewBox` = бокс фигуры ∪ её контур ∪ запас фильтра (+ `opts.padding`) |
 

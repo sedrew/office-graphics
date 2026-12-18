@@ -42,13 +42,12 @@ Monorepo (`bun`, `packages/{core,charts,shapes}`).
   Depends on `core`.
   `core/shape` covers **all 187** ECMA-376 presets plus three aliases
   (`snipRect`, `cube2`, `arc2` — written to DrawingML as `octagon`, `cube`,
-  `arc`): 96 are evaluated from the standard's definitions (`DEF_DRIVEN`,
+  `arc`): 110 are evaluated from the standard's definitions (`DEF_DRIVEN`,
   generated `preset-defs-data.ts`), the rest are hand-built.
   `ResolvedShape.shades` carries 3-D face regions (cube / bevel / can) as
-  `{ path, k }` (lightness multiplier), `details` stroke-only inner lines.
-  Known gaps: the line callouts (`callout1–3`, `borderCallout*`,
-  `accentCallout*`, `accentBorderCallout*`) ignore `adj`;
-  `flowChartPredefinedProcess` / `InternalStorage` render as their silhouette.
+  `{ path, k }` (lightness multiplier), `details` stroke-only inner lines
+  (a line callout's leader too — the SVG viewBox and `presetVisualBox`
+  include them).
   `toDrawingML(spec)` is the native-object twin of the SVG render: preset +
   the full `avLst` (`presetAdjToOoxml`; PowerPoint rejects a partial list for
   presets with hidden guides), else `custGeom`; fill, line, and every effect.

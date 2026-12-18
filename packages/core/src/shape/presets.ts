@@ -2877,6 +2877,21 @@ function irFromPath(cmds: PathCmd[], w: number, h: number): Shape {
  * list run `tsx packages/core/scripts/gen-preset-defs.ts`.
  */
 export const DEF_DRIVEN: ReadonlySet<PresetName> = new Set<PresetName>([
+  // inner lines (`fill="none"` paths) and adjust handles straight from the standard
+  'flowChartPredefinedProcess',
+  'flowChartInternalStorage',
+  'callout1',
+  'callout2',
+  'callout3',
+  'borderCallout1',
+  'borderCallout2',
+  'borderCallout3',
+  'accentCallout1',
+  'accentCallout2',
+  'accentCallout3',
+  'accentBorderCallout1',
+  'accentBorderCallout2',
+  'accentBorderCallout3',
   // definition-only presets: lines, connectors, the open arc
   'arc',
   'line',
@@ -3229,8 +3244,9 @@ export function resolvePreset(name: PresetName, inp: PresetInput): ResolvedShape
  * a raster crop must cover to capture the whole shape.
  */
 export function presetVisualBox(name: PresetName, inp: PresetInput): Box {
-  const { path } = resolvePreset(name, inp)
-  const p = pathBBox(path)
+  const { path, details } = resolvePreset(name, inp)
+  // stroke-only details count: a line callout's leader is one
+  const p = pathBBox(details?.length ? [...path, ...details] : path)
   const x = Math.min(0, p.x)
   const y = Math.min(0, p.y)
   return { x, y, w: Math.max(inp.w, p.x + p.w) - x, h: Math.max(inp.h, p.y + p.h) - y }
