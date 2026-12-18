@@ -34,7 +34,15 @@ export interface BarMarksInput {
   outlines?: (Stroke | null | undefined)[]
   /** Tag each bar with debug meta (`id`/`data-*`). */
   annotate?: boolean
+  /**
+   * `c:invertIfNegative`: bars this returns true for are drawn white with a
+   * dark hairline (PowerPoint 16.93, solid fills, measured).
+   */
+  inverted?: (r: BarRect) => boolean
 }
+
+const INVERT_FILL: Paint = { kind: 'solid', color: '#FFFFFF' }
+const INVERT_LINE: Stroke = { paint: { kind: 'solid', color: '#000000' }, width: 0.75 }
 
 /** Returns the computed rects so the caller can also place data labels on them. */
 export function drawBars(surface: Surface, inp: BarMarksInput): BarRect[] {
@@ -62,10 +70,15 @@ export function drawBars(surface: Surface, inp: BarMarksInput): BarRect[] {
       const point = inp.pointFills?.[r.series]?.[r.category]
       if (point === null) continue
       const series = inp.fills[r.series]
-      const fill: Paint | undefined =
+      const fill0: Paint | undefined =
         point ?? (series === null ? undefined : (series ?? { kind: 'solid', color: '#4472C4' }))
       const own = inp.outlines?.[r.series]
-      const outline = own === undefined ? inp.outline : own
+      let outline = own === undefined ? inp.outline : own
+      let fill = fill0
+      if (fill && inp.inverted?.(r)) {
+        fill = INVERT_FILL
+        outline = outline ?? INVERT_LINE
+      }
       if (!fill && !outline) continue
       const sw = outline?.width ?? 0
       surface.rect(

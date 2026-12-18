@@ -1,0 +1,15 @@
+{
+  "spec": {
+    "preset": "actionButtonForwardNext",
+    "w": 130,
+    "h": 130,
+    "fill": {
+      "type": "solid",
+      "color": "#CAD8EF"
+    },
+    "stroke": {
+      "color": "#4FAD5B",
+      "width": 1
+    }
+  }
+}

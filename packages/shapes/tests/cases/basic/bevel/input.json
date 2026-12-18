@@ -1,0 +1,15 @@
+{
+  "spec": {
+    "preset": "bevel",
+    "w": 200,
+    "h": 156,
+    "fill": {
+      "type": "solid",
+      "color": "#CAD8EF"
+    },
+    "stroke": {
+      "color": "#4FAD5B",
+      "width": 1
+    }
+  }
+}

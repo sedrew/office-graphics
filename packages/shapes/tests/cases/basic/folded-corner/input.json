@@ -1,0 +1,15 @@
+{
+  "spec": {
+    "preset": "foldedCorner",
+    "w": 200,
+    "h": 165,
+    "fill": {
+      "type": "solid",
+      "color": "#CAD8EF"
+    },
+    "stroke": {
+      "color": "#4FAD5B",
+      "width": 1
+    }
+  }
+}

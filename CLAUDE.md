@@ -11,8 +11,14 @@ Monorepo (`bun`, `packages/{core,charts,shapes}`).
   vec/mat2d, arc center↔endpoint, cubic Bézier); `path/` (`PathCmd[]` contract,
   `PathBuilder`, ops, `toD`); `shape/` (DrawingML-style preset geometry —
   `guides` formula evaluator, `emitRoundedRectPath` with 5 corner profiles,
-  `annularSector`, an essential preset table + `resolvePreset`); `effect/`
-  (shadow/glow model + math). `PathCmd` / `Pt` / `Box` / `Insets` are the
+  `annularSector`, an essential preset table + `resolvePreset`; `fill.ts` —
+  path-gradient / linear / picture-tile geometry and `a:blip` effect math,
+  measured on PowerPoint); `effect/`
+  (`a:effectLst` / `a:effectDag` model + math: shadows with perspective,
+  20 preset shadows, glow, soft edge, blur, reflection, fill overlay —
+  measured on PowerPoint); `color/` (DrawingML colour: the six colour
+  elements, all 28 transforms, theme + colour map + `phClr`, preset / system
+  colour tables — checked colour by colour against PowerPoint). `PathCmd` / `Pt` / `Box` / `Insets` are the
   shared contracts. A pptx-building engine can depend on `core` alone to
   compute layout.
 - `charts` — SVG chart renderer for DrawingML-style charts (`ChartSpec` mirrors
@@ -22,23 +28,37 @@ Monorepo (`bun`, `packages/{core,charts,shapes}`).
   text; `paint/` and `surface/` never import it. `bun install` does not fetch
   that peer — it is linked from a sibling `../vyaz` checkout; without it
   `tsc -p packages/charts` fails on `measure/text.ts`. `computeChartLayout(spec, opts)` returns the layout as
-  plain data (no SVG) for pptx-assembly consumers.
+  plain data (no SVG) for pptx-assembly consumers. Data labels share one
+  pipeline (`paint/parts/{label-content,label-look,data-labels}.ts`) for bars,
+  lines / scatter, areas, radar and per-point pie labels: `c:dLbl` overrides,
+  `a:fld` fields / `strRef` / `c15:tx`, manual offsets + leader lines,
+  `c15:layout` size, `c15:spPr` shapes (callout tails) — measured on PowerPoint.
 - `shapes` — MS Office auto-shape geometry → SVG. `ShapeSpec` (preset +
   PowerPoint-style `adj` fractions + fill/stroke/effects) → `core/shape` →
   `PathCmd[]` → SVG, plus friendly builders (`roundedRect`, `squircle`,
-  `donut`, `arrow`, …) and effects as `<filter>`. Depends on `core`.
+  `donut`, `arrow`, …) and every effect: the shape once in `<defs>`, shadows /
+  reflection as transformed `<use>` copies, glow / soft edge / blur / inner
+  shadow / `effectDag` as `<filter>`s, `fillOverlay` via `mix-blend-mode`.
+  `RenderOpts.effects: 'vector'` draws glow / outer / inner shadows without
+  filters (stepped-outline `<mask>`s, `effect-vector.ts`, same matrices and
+  extent) for svg-to-pdfkit / PDF; blur / soft edge / dag stay filters.
+  Depends on `core`.
   `core/shape` covers **all 187** ECMA-376 presets plus three aliases
   (`snipRect`, `cube2`, `arc2` — written to DrawingML as `octagon`, `cube`,
-  `arc`): 96 are evaluated from the standard's definitions (`DEF_DRIVEN`,
+  `arc`): 110 are evaluated from the standard's definitions (`DEF_DRIVEN`,
   generated `preset-defs-data.ts`), the rest are hand-built.
   `ResolvedShape.shades` carries 3-D face regions (cube / bevel / can) as
-  `{ path, k }` (lightness multiplier), `details` stroke-only inner lines.
-  Known gaps: the line callouts (`callout1–3`, `borderCallout*`,
-  `accentCallout*`, `accentBorderCallout*`) ignore `adj`;
-  `flowChartPredefinedProcess` / `InternalStorage` render as their silhouette.
+  `{ path, k }` (lightness multiplier), `details` stroke-only inner lines
+  (a line callout's leader too — the SVG viewBox and `presetVisualBox`
+  include them).
   `toDrawingML(spec)` is the native-object twin of the SVG render: preset +
   the full `avLst` (`presetAdjToOoxml`; PowerPoint rejects a partial list for
   presets with hidden guides), else `custGeom`; fill, line, and every effect.
+  Fills: solid, linear (`scaled` / `tile` / `rotWithShape`), path gradients
+  (`circle` / `rect` / `shape`), patterns, pictures (stretch / crop / tile +
+  the 17 blip effects as an SVG filter — `hsl` / `tint` approximated by a
+  fitted colour matrix) and `grpFill` (`RenderOpts.groupFill`); charts take
+  the same paints except blip effects (`surface/paint-svg.ts`).
 
 Commands:
 
@@ -114,6 +134,12 @@ first). PowerPoint reads files reliably only inside its sandbox container, so
 the deck is opened from there. Measured this way: glow = full colour for
 `rad/2` past the edge then an erf falloff (σ ≈ `rad/6`); the inner shadow
 darkens the edge `dir` points to; dash lengths include the line caps.
+Shadows on any silhouette (`effects.sh deck3` ellipses, `deck4` other presets
++ custGeom): `algn` anchors on the silhouette's own bounds (turned: the turned
+outline's bounds), not the shape box; the inner shadow's offset is mirrored /
+turned with the shape, cast by the fill alone, the line drawn over it.
+OOXML's `rotWithShape` defaults to true; ours to false — a DrawingML reader
+must map an absent attribute to `true`.
 
 Analyzer-surfaced bugs — FIXED:
 
@@ -121,12 +147,19 @@ Analyzer-surfaced bugs — FIXED:
    (`ResolvedValueAxis.tickLabel` / `ResolvedCategoryAxis.tickLabel`)
 2. ✅ chart title: `Title.align` + `Title.layout {x,y}` (= `c:title/c:manualLayout`)
 
-Remaining gaps (fidelity, not bugs — need more work before this section is
-finalised):
+Remaining gaps (fidelity, not bugs):
 
 - title glyphs differ when the spec font isn't available (e.g. "Helvetica Neue
   Thin" → Arial substitution)
-- legend `pos:'r'`: PowerPoint reserves a much wider right band; our block is
-  sized to its own content — needs PowerPoint's legend-area heuristic
-- value-axis gridlines extend ~70px past PowerPoint's right edge; fine-tune the
-  plot-width / `crossBetween` interaction
+- the test rasterizer (resvg + Unifont regular) does not synthesize bold /
+  italic — the SVG carries them, PNG goldens show regular weight
+- (resolved) legend `pos:'r'` band width and value gridlines past the right
+  edge no longer reproduce on `column/stacked-column/full-slide-example`
+
+PowerPoint probes beyond 3-D (`packages/charts/tests/three-d/`, same
+`run.sh <set>` flow, macro ops in `To3D.bas`): `chartparts` / `styles`
+(legend, title, chart area, `c:style`), `axes` (crossings, log, display units,
+skips, date + multi-level categories), `labels` (data labels: `c:dLbl`, frames,
+keys, names), `trend` (trendlines, error bars), `text` (rich title text).
+Shapes: `packages/shapes/tests/powerpoint/lines.sh` (+ `lines-ours.ts`) — `a:ln` (dashes, compound, align, joins, arrow ends, gradient / pattern lines) and the 54 `pattFill` presets.
+Coverage status lives in `SPEC-COVERAGE.md`.

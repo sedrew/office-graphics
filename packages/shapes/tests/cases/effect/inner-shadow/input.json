@@ -1,0 +1,24 @@
+{
+  "spec": {
+    "preset": "roundRect",
+    "w": 200,
+    "h": 120,
+    "adj": [
+      0.14
+    ],
+    "fill": {
+      "type": "solid",
+      "color": "#E8ECF6"
+    },
+    "effects": [
+      {
+        "kind": "innerShadow",
+        "blurRad": 8,
+        "dist": 4,
+        "dir": 55,
+        "color": "#1B294D",
+        "alpha": 0.7
+      }
+    ]
+  }
+}

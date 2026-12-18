@@ -155,4 +155,9 @@ packages/charts/tests/cases/_reference/
 
 # tests — excluded from the initial import; decide per-file what to track later
 packages/*/tests/
+# shapes: the golden minimum is tracked (generated output is ignored in-tree)
+!packages/shapes/tests/
 packages/shapes/SHAPES.md
+
+# local Claude Code settings (machine paths)
+.claude/

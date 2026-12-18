@@ -1,0 +1,15 @@
+{
+  "spec": {
+    "preset": "flowChartConnector",
+    "w": 160,
+    "h": 110,
+    "fill": {
+      "type": "solid",
+      "color": "#CAD8EF"
+    },
+    "stroke": {
+      "color": "#4FAD5B",
+      "width": 1
+    }
+  }
+}

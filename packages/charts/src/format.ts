@@ -1,11 +1,11 @@
 /**
  * format.ts — number-format enum → formatter. Pure.
  *
- * v1 is a small closed enum (see `NumFmt` in spec.ts). Full Excel format-code
- * parsing (`#,##0.00;[Red]-0.0`, date codes) is a later milestone. Grouping
- * uses a fixed `,` / `.` locale for now.
+ * Presets (see `NumFmt` in spec.ts) and Excel format codes (`numfmt.ts`).
+ * Grouping uses a fixed `,` / `.` (en-US) locale.
  */
 import type { NumFmt } from './spec.js'
+import { compileFormat } from './numfmt.js'
 
 const GROUP = ','
 const DECIMAL = '.'
@@ -43,6 +43,10 @@ function roundExcel(v: number): number {
 
 export function makeFormatter(fmt: NumFmt = 'general'): (v: number) => string {
   if (typeof fmt === 'function') return fmt
+  if (typeof fmt === 'object') {
+    const f = compileFormat(fmt.formatCode)
+    return (v) => f(v).text
+  }
   switch (fmt) {
     case 'int':
       return (v) => group(Math.round(v).toString())
@@ -62,4 +66,11 @@ export function makeFormatter(fmt: NumFmt = 'general'): (v: number) => string {
     default:
       return general
   }
+}
+
+/** The colour a format code gives a value (`[Red]` …), if any. */
+export function makeFormatColor(fmt: NumFmt | undefined): ((v: number) => string | undefined) | undefined {
+  if (!fmt || typeof fmt !== 'object') return undefined
+  const f = compileFormat(fmt.formatCode)
+  return /\[(black|blue|cyan|green|magenta|red|white|yellow)\]/i.test(fmt.formatCode) ? (v) => f(v).color : undefined
 }

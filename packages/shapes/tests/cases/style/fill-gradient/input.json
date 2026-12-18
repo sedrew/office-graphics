@@ -1,0 +1,21 @@
+{
+  "spec": {
+    "preset": "roundRect",
+    "w": 240,
+    "h": 140,
+    "fill": {
+      "type": "linearGradient",
+      "angle": 90,
+      "stops": [
+        {
+          "offset": 0,
+          "color": "#8EA9DB"
+        },
+        {
+          "offset": 1,
+          "color": "#2F528F"
+        }
+      ]
+    }
+  }
+}

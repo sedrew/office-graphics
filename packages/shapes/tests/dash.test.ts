@@ -11,6 +11,7 @@ import { describe, test, expect } from 'vitest'
 import { renderShapeSVG, toDrawingML } from '../src/index.js'
 import type { Stroke } from '../src/spec.js'
 import { MIN_SVG_DASH, positiveDashArray, svgDashLengths } from 'core/shape/dash.js'
+import { svgDashArray } from 'core/shape/index.js'
 
 const dashOf = (stroke: Stroke): number[] | null => {
   const m = renderShapeSVG({ preset: 'rect', w: 100, h: 50, stroke }).svg.match(/stroke-dasharray="([^"]*)"/)
@@ -73,5 +74,11 @@ describe('toDrawingML keeps the spec dash', () => {
     const line = toDrawingML({ preset: 'rect', w: 100, h: 50, stroke: { color: '#000', width: 6, cap: 'round', dash: [6, 8] } }).line
     expect(line?.dash).toEqual([6, 8])
     expect(line?.cap).toBe('round')
+  })
+
+  test('svgDashArray (charts + compound bands) is the same safe compensation', () => {
+    for (const [pat, w, cap] of [[[6, 8], 6, 'round'], [[0, 8], 6, 'round'], [[2, 2], 2, 'square'], [[0, 3], 2, 'butt'], [[3], 1, undefined]] as const)
+      expect(svgDashArray(pat, w, cap)).toEqual(svgDashLengths(pat, w, cap))
+    expect(svgDashArray([1, 1], 3, 'round').every((v) => v > 0)).toBe(true)
   })
 })

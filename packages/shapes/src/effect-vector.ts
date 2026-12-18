@@ -11,9 +11,16 @@
  * any path, no path offsetting. Masks, clip paths and `<use>` are all things
  * svg-to-pdfkit turns into native PDF soft masks.
  *
- * Paint order matches `effect-svg.ts`: outer shadows (last one lowest), glow,
- * the shape, inner shadows. Not drawn here (as in the filter path): soft
- * edge, reflection.
+ * `renderShapeSVG` calls {@link vectorEffectLayer} from `renderEffects`
+ * (`effect-svg.ts`) for each glow / outer / inner shadow, so the vector mode
+ * keeps that file's geometry — shadow matrices (skew, scale, `algn`,
+ * `rotWithShape`), the turned / mirrored inner-shadow offset, the inner shadow
+ * cast by the fill alone under the line, the same extent — and only swaps the
+ * blur for the staircase. Blur, soft edge, a reflection's blur and
+ * `a:effectDag` have no vector form and stay `<filter>`s.
+ *
+ * {@link buildVectorEffects} is the standalone form (no matrices: plain
+ * offsets, the shape's own frame), the twin of `buildFilter`.
  */
 import type { Box } from 'core/geometry/types.js'
 import type { ResolvedEffects } from 'core/effect/index.js'
@@ -59,14 +66,20 @@ export interface VectorEffectsResult {
  * painted widest first so each narrower one overwrites the middle of the
  * last; the inside levels are drawn inside a clip of the fill.
  */
-function maskBody(st: EdgeSteps, inp: VectorEffectsInput, region: Box, clipId: string, invert: boolean): string {
+function maskBody(
+  st: EdgeSteps,
+  inp: Pick<VectorEffectsInput, 'geoId' | 'fillRule' | 'filled'>,
+  region: Box | null,
+  clipId: string,
+  invert: boolean,
+): string {
   const g = (k: number) => grey(invert ? 1 - st.levels[k] : st.levels[k])
   const use = (attrs: string) => `<use href="#${inp.geoId}" ${attrs}/>`
   const band = (offset: number, k: number) =>
     use(`fill="none" stroke="${g(k)}" stroke-width="${n(2 * offset)}" stroke-linejoin="round"`)
   let out = ''
   const outer = invert ? 1 - st.levels[0] : st.levels[0]
-  if (outer > 0) out += `<rect x="${n(region.x)}" y="${n(region.y)}" width="${n(region.w)}" height="${n(region.h)}" fill="${g(0)}"/>`
+  if (outer > 0 && region) out += `<rect x="${n(region.x)}" y="${n(region.y)}" width="${n(region.w)}" height="${n(region.h)}" fill="${g(0)}"/>`
   // edges are measured from the geometric outline (the silhouette's own
   // spread — glow, half the stroke — is already in them); a stroke-only
   // shape has no inside: its outline is the centre line
@@ -139,4 +152,57 @@ export function buildVectorEffects(fx: ResolvedEffects, inp: VectorEffectsInput)
   if (over) over = `<g clip-path="url(#${clipId})">${over}</g>`
 
   return { defs: defs.join(''), under, over, pad: p }
+}
+
+/** The silhouette `renderEffects` blurs in vector mode. */
+export interface VectorSilhouette {
+  /** id of a `<path>` in `<defs>` holding the outline, unturned, no paint. */
+  geoId: string
+  fillRule?: 'nonzero' | 'evenodd'
+  /** Whether the silhouette includes the fill (false: a stroke-only shape). */
+  filled: boolean
+  /** Stroke width in the silhouette, pt (0 = unstroked). */
+  strokeWidth: number
+  /** The shape's own turn / flip, as ` transform="…"` (or ''). */
+  turn: string
+  /** id of a `<clipPath>` holding the unturned outline (used inside the turn). */
+  clipId: string
+  /** Grey levels per blurred edge. Default `BLUR_STEPS` (16). */
+  steps?: number
+}
+
+/**
+ * One blurred silhouette, filter-free: a `<mask>` holding the stepped
+ * silhouette (turned as drawn, then through `transform` — a shadow's matrix
+ * or an inner shadow's offset; page space) and the rect in `color` shown
+ * through it over `region` (page space).
+ */
+export function vectorEffectLayer(o: {
+  id: string
+  sil: VectorSilhouette
+  region: Box
+  stdDev: number
+  /** Growth before the blur, pt (glow); the stroke's half is added when `withStroke`. */
+  spread: number
+  withStroke: boolean
+  /** Inverted (an inner shadow: the blurred OUTSIDE). */
+  invert: boolean
+  /** Page-space transform after the shape's own turn (`matrix(…)` / `translate(…)`), or ''. */
+  transform: string
+  color: string
+  alpha: number
+}): { def: string; markup: string } {
+  const { region: r } = o
+  const half = o.withStroke ? o.sil.strokeWidth / 2 : 0
+  const st = blurredEdgeSteps(o.stdDev, o.spread + half, o.sil.steps)
+  const body = maskBody(st, o.sil, null, o.sil.clipId, o.invert)
+  const outer = o.invert ? 1 - st.levels[0] : st.levels[0]
+  const box = `x="${n(r.x)}" y="${n(r.y)}" width="${n(r.w)}" height="${n(r.h)}"`
+  const def =
+    `<mask id="${o.id}" maskUnits="userSpaceOnUse" ${box}>` +
+    (outer > 0 ? `<rect ${box} fill="${grey(outer)}"/>` : '') +
+    (o.transform ? `<g transform="${o.transform}"><g${o.sil.turn}>${body}</g></g>` : `<g${o.sil.turn}>${body}</g>`) +
+    `</mask>`
+  const markup = `<rect ${box} fill="${esc(o.color)}"${o.alpha < 1 ? ` fill-opacity="${n(o.alpha)}"` : ''} mask="url(#${o.id})"/>`
+  return { def, markup }
 }

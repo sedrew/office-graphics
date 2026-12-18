@@ -1,0 +1,11 @@
+{
+  "spec": {
+    "preset": "roundRect",
+    "w": 200,
+    "h": 120,
+    "adj": [
+      0.3
+    ],
+    "cornerStyle": "sharp"
+  }
+}

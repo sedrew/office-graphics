@@ -1,0 +1,16 @@
+{
+  "spec": {
+    "preset": "homePlate",
+    "w": 200,
+    "h": 120,
+    "fill": {
+      "type": "solid",
+      "color": "#CAD8EF"
+    },
+    "stroke": {
+      "color": "#4FAD5B",
+      "width": 1
+    }
+  },
+  "minMatch": 99
+}
