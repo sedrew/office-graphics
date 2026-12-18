@@ -1,0 +1,90 @@
+{
+  "width": 960,
+  "height": 530,
+  "theme": {
+    "fontFamily": "Unifont",
+    "fontSize": 12
+  },
+  "reference": {
+    "minMatch": 0,
+    "analyzeBelow": 99,
+    "source": "_reference.pptx export",
+    "crop": [
+      0.011250281257031425,
+      0.02,
+      0.9774994374859372,
+      0.9600000000000001
+    ]
+  },
+  "spec": {
+    "title": {
+      "text": "Traffic and signups"
+    },
+    "categories": [
+      "Jan",
+      "Feb",
+      "Mar",
+      "Apr",
+      "May",
+      "Jun"
+    ],
+    "plotArea": {
+      "plots": [
+        {
+          "type": "line",
+          "grouping": "standard",
+          "marker": true,
+          "series": [
+            {
+              "tx": "Visits",
+              "spPr": {
+                "fill": {
+                  "color": "#4472C4"
+                }
+              },
+              "val": [
+                1200,
+                1500,
+                1300,
+                1700,
+                1600,
+                1850
+              ]
+            },
+            {
+              "tx": "Signups",
+              "spPr": {
+                "fill": {
+                  "color": "#ED7D31"
+                }
+              },
+              "val": [
+                300,
+                450,
+                400,
+                550,
+                600,
+                720
+              ]
+            }
+          ]
+        }
+      ],
+      "axes": [
+        {
+          "id": 0,
+          "kind": "cat",
+          "axPos": "b"
+        },
+        {
+          "id": 1,
+          "kind": "val",
+          "axPos": "l"
+        }
+      ]
+    },
+    "legend": {
+      "position": "b"
+    }
+  }
+}

@@ -1,0 +1,100 @@
+{
+  "$comment": "PptxGenJS demo chart5 (Device Prices) — clustered column, 3 series, gapWidth 25.",
+  "width": 960,
+  "height": 530,
+  "theme": {
+    "fontFamily": "Unifont",
+    "fontSize": 12
+  },
+  "reference": {
+    "minMatch": 0,
+    "analyzeBelow": 99,
+    "source": "_reference.pptx export",
+    "crop": [
+      0.011250281257031425,
+      0.02,
+      0.9774994374859372,
+      0.9600000000000001
+    ]
+  },
+  "spec": {
+    "title": {
+      "text": "Device Prices"
+    },
+    "categories": [
+      "Phones",
+      "Laptops",
+      "Tablets",
+      "Desktops"
+    ],
+    "plotArea": {
+      "plots": [
+        {
+          "type": "bar",
+          "barDir": "col",
+          "grouping": "clustered",
+          "gapWidth": 25,
+          "series": [
+            {
+              "tx": "Americas",
+              "spPr": {
+                "fill": {
+                  "color": "#4472C4"
+                }
+              },
+              "val": [
+                1400,
+                2000,
+                2500,
+                3000
+              ]
+            },
+            {
+              "tx": "Asia",
+              "spPr": {
+                "fill": {
+                  "color": "#ED7D31"
+                }
+              },
+              "val": [
+                2000,
+                2800,
+                3200,
+                5000
+              ]
+            },
+            {
+              "tx": "Europe",
+              "spPr": {
+                "fill": {
+                  "color": "#FFC000"
+                }
+              },
+              "val": [
+                1400,
+                2000,
+                3000,
+                3800
+              ]
+            }
+          ]
+        }
+      ],
+      "axes": [
+        {
+          "id": 0,
+          "kind": "cat",
+          "axPos": "b"
+        },
+        {
+          "id": 1,
+          "kind": "val",
+          "axPos": "l"
+        }
+      ]
+    },
+    "legend": {
+      "position": "b"
+    }
+  }
+}

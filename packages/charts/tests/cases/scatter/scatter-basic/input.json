@@ -1,0 +1,93 @@
+{
+  "width": 960,
+  "height": 530,
+  "theme": {
+    "fontFamily": "Unifont",
+    "fontSize": 12
+  },
+  "reference": {
+    "minMatch": 0,
+    "analyzeBelow": 99,
+    "source": "_reference.pptx export",
+    "crop": [
+      0.011250281257031425,
+      0.02,
+      0.9774994374859372,
+      0.9600000000000001
+    ]
+  },
+  "spec": {
+    "title": {
+      "text": "Price vs mileage"
+    },
+    "plotArea": {
+      "plots": [
+        {
+          "type": "scatter",
+          "scatterStyle": "marker",
+          "series": [
+            {
+              "tx": "EV",
+              "x": [
+                12,
+                18,
+                25,
+                31,
+                40,
+                44
+              ],
+              "y": [
+                38,
+                32,
+                28,
+                24,
+                20,
+                17
+              ]
+            },
+            {
+              "tx": "ICE",
+              "x": [
+                8,
+                15,
+                22,
+                28,
+                35,
+                42
+              ],
+              "y": [
+                30,
+                26,
+                22,
+                19,
+                16,
+                13
+              ]
+            }
+          ]
+        }
+      ],
+      "axes": [
+        {
+          "id": 0,
+          "kind": "val",
+          "axPos": "b",
+          "title": {
+            "text": "Mileage, k"
+          }
+        },
+        {
+          "id": 1,
+          "kind": "val",
+          "axPos": "l",
+          "title": {
+            "text": "Price, $k"
+          }
+        }
+      ]
+    },
+    "legend": {
+      "position": "b"
+    }
+  }
+}

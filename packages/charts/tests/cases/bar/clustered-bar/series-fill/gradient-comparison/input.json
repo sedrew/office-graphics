@@ -1,0 +1,148 @@
+{
+  "$comment": "Two-series clustered bar, flat vs gradient: a flat comparison series and a gradient-filled highlight series, both with value labels, axes hidden. Two nested frames: chartSpace.spPr (blue, tight around the plot) = the chart's own content border; chartSpace.frame (red, 32 pt margin) = the chart object's outer bounding box on the slide. Bar dLbls resolve plot-wide (one label colour for both series), and the percent format sits on the value axis, which is what bar labels read.",
+  "width": 700,
+  "height": 1172,
+  "theme": {
+    "fontFamily": "Roboto",
+    "fontSize": 12
+  },
+  "spec": {
+    "chartSpace": {
+      "spPr": {
+        "line": {
+          "color": "#4472C4",
+          "width": 3
+        }
+      },
+      "padding": 0,
+      "frame": {
+        "spPr": {
+          "line": {
+            "color": "#FF0000",
+            "width": 2
+          }
+        },
+        "margin": 32
+      }
+    },
+    "categories": [
+      "Category A",
+      "Category B",
+      "Category C",
+      "Category D",
+      "Category E",
+      "Category F",
+      "Category G",
+      "Category H",
+      "Category I",
+      "Category J",
+      "Category K"
+    ],
+    "plotArea": {
+      "plots": [
+        {
+          "type": "bar",
+          "barDir": "bar",
+          "grouping": "clustered",
+          "gapWidth": 19,
+          "overlap": 10,
+          "dLbls": {
+            "showVal": true,
+            "numFmt": "percent",
+            "position": "inBase",
+            "txPr": {
+              "color": "#FFFFFF",
+              "bold": true,
+              "fontSize": 16
+            }
+          },
+          "series": [
+            {
+              "tx": "Current",
+              "val": [
+                0.9,
+                0.75,
+                0.85,
+                0.7,
+                0.95,
+                0.8,
+                0.9,
+                0.75,
+                0.85,
+                0.7,
+                0.8
+              ],
+              "spPr": {
+                "fill": {
+                  "color": "#7397BB",
+                  "gradient": {
+                    "angle": 0,
+                    "stops": [
+                      {
+                        "offset": 0,
+                        "color": "#003173"
+                      },
+                      {
+                        "offset": 0.5,
+                        "color": "#7397BB"
+                      },
+                      {
+                        "offset": 1,
+                        "color": "#89B4DF"
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            {
+              "tx": "Previous",
+              "val": [
+                0.8,
+                0.85,
+                0.75,
+                0.9,
+                0.7,
+                0.85,
+                0.95,
+                0.8,
+                0.75,
+                0.9,
+                0.85
+              ],
+              "spPr": {
+                "fill": {
+                  "color": "#D3DBED"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "axes": [
+        {
+          "id": 0,
+          "kind": "cat",
+          "axPos": "l",
+          "delete": true,
+          "tickLblPos": "none",
+          "majorTickMark": "none"
+        },
+        {
+          "id": 1,
+          "kind": "val",
+          "axPos": "b",
+          "delete": true,
+          "tickLblPos": "none",
+          "majorTickMark": "none",
+          "majorGridlines": false,
+          "numFmt": "percent",
+          "scaling": {
+            "min": 0,
+            "max": 1
+          }
+        }
+      ]
+    }
+  }
+}

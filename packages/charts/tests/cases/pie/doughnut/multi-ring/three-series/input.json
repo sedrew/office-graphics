@@ -1,0 +1,81 @@
+{
+  "$comment": "Doughnut's own property (not a PowerPoint Add Chart Element item): multiple series = concentric rings.",
+  "width": 960,
+  "height": 530,
+  "theme": {
+    "fontFamily": "Unifont",
+    "fontSize": 12
+  },
+  "reference": {
+    "minMatch": 0,
+    "analyzeBelow": 99,
+    "source": "_reference.pptx export",
+    "crop": [
+      0.011250281257031425,
+      0.02,
+      0.9774994374859372,
+      0.9600000000000001
+    ]
+  },
+  "spec": {
+    "title": {
+      "text": "Mix by year"
+    },
+    "plotArea": {
+      "plots": [
+        {
+          "type": "doughnut",
+          "holeSize": 30,
+          "series": [
+            {
+              "cat": [
+                "Product",
+                "Services",
+                "Support",
+                "Other"
+              ],
+              "val": [
+                40,
+                28,
+                18,
+                14
+              ]
+            },
+            {
+              "cat": [
+                "Product",
+                "Services",
+                "Support",
+                "Other"
+              ],
+              "val": [
+                44,
+                30,
+                16,
+                10
+              ]
+            },
+            {
+              "cat": [
+                "Product",
+                "Services",
+                "Support",
+                "Other"
+              ],
+              "val": [
+                50,
+                26,
+                15,
+                9
+              ]
+            }
+          ]
+        }
+      ],
+      "axes": []
+    },
+    "legend": {
+      "position": "b"
+    }
+  }
+}

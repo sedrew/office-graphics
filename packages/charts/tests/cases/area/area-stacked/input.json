@@ -1,0 +1,105 @@
+{
+  "width": 960,
+  "height": 530,
+  "theme": {
+    "fontFamily": "Unifont",
+    "fontSize": 12
+  },
+  "reference": {
+    "minMatch": 0,
+    "analyzeBelow": 99,
+    "source": "_reference.pptx export",
+    "crop": [
+      0.011250281257031425,
+      0.02,
+      0.9774994374859372,
+      0.9600000000000001
+    ]
+  },
+  "spec": {
+    "title": {
+      "text": "Revenue by stream"
+    },
+    "categories": [
+      "Jan",
+      "Feb",
+      "Mar",
+      "Apr",
+      "May",
+      "Jun"
+    ],
+    "plotArea": {
+      "plots": [
+        {
+          "type": "area",
+          "grouping": "stacked",
+          "series": [
+            {
+              "tx": "Product",
+              "spPr": {
+                "fill": {
+                  "color": "#4472C4"
+                }
+              },
+              "val": [
+                20,
+                24,
+                22,
+                28,
+                30,
+                33
+              ]
+            },
+            {
+              "tx": "Services",
+              "spPr": {
+                "fill": {
+                  "color": "#ED7D31"
+                }
+              },
+              "val": [
+                12,
+                14,
+                16,
+                15,
+                18,
+                20
+              ]
+            },
+            {
+              "tx": "Support",
+              "spPr": {
+                "fill": {
+                  "color": "#A5A5A5"
+                }
+              },
+              "val": [
+                6,
+                7,
+                6,
+                8,
+                9,
+                10
+              ]
+            }
+          ]
+        }
+      ],
+      "axes": [
+        {
+          "id": 0,
+          "kind": "cat",
+          "axPos": "b"
+        },
+        {
+          "id": 1,
+          "kind": "val",
+          "axPos": "l"
+        }
+      ]
+    },
+    "legend": {
+      "position": "b"
+    }
+  }
+}

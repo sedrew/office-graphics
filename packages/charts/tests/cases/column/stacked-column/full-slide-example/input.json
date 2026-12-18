@@ -1,0 +1,251 @@
+{
+  "$comment": "Derived from PptxGenJS_Demo_Chart_20260905173520176.pptx slide 1 / ppt/charts/chart1.xml — stacked column, 8 series x 7 categories, gapWidth 50, custom series colors, cat+val axis titles, legend right. Frame ext 10972800x6172200 EMU -> 864x486pt.",
+  "width": 960,
+  "height": 530,
+  "theme": {
+    "axisColor": "#888888",
+    "gridColor": "#888888",
+    "chartFill": null,
+    "fontSize": 12,
+    "fontFamily": "Unifont"
+  },
+  "reference": {
+    "source": "_reference.pptx export",
+    "note": "baseline vs _reference.pptx export; parity is informational until the auto plot-area layout is calibrated (roadmap P1)",
+    "crop": [
+      0.011250281257031425,
+      0.02,
+      0.9774994374859372,
+      0.9600000000000001
+    ],
+    "tolerance": 45,
+    "minMatch": 0,
+    "gate": false
+  },
+  "spec": {
+    "chartSpace": {
+      "spPr": {
+        "fill": "none",
+        "line": "none"
+      },
+      "roundedCorners": true
+    },
+    "title": {
+      "text": "Chart Title",
+      "txPr": {
+        "fontSize": 24,
+        "bold": false,
+        "color": "#4472C4"
+      },
+      "align": "l",
+      "layout": {
+        "x": 0.08,
+        "y": 0.005
+      }
+    },
+    "categories": [
+      "Product A",
+      "Product B",
+      "Product C",
+      "Product D",
+      "Product E",
+      "Product F",
+      "Product G"
+    ],
+    "dispBlanksAs": "span",
+    "plotArea": {
+      "plots": [
+        {
+          "type": "bar",
+          "barDir": "col",
+          "grouping": "stacked",
+          "gapWidth": 50,
+          "overlap": 100,
+          "series": [
+            {
+              "tx": "Strategy 1",
+              "spPr": {
+                "fill": {
+                  "color": "#003F5C"
+                }
+              },
+              "val": [
+                100,
+                101,
+                140,
+                70,
+                54,
+                25,
+                100
+              ]
+            },
+            {
+              "tx": "Strategy 2",
+              "spPr": {
+                "fill": {
+                  "color": "#0077B6"
+                }
+              },
+              "val": [
+                105,
+                140,
+                144,
+                152,
+                35,
+                100,
+                44
+              ]
+            },
+            {
+              "tx": "Strategy 3",
+              "spPr": {
+                "fill": {
+                  "color": "#084C61"
+                }
+              },
+              "val": [
+                120,
+                80,
+                160,
+                144,
+                20,
+                180,
+                60
+              ]
+            },
+            {
+              "tx": "Strategy 4",
+              "spPr": {
+                "fill": {
+                  "color": "#177E89"
+                }
+              },
+              "val": [
+                90,
+                79,
+                162,
+                170,
+                99,
+                79,
+                16
+              ]
+            },
+            {
+              "tx": "Strategy 5",
+              "spPr": {
+                "fill": {
+                  "color": "#3066BE"
+                }
+              },
+              "val": [
+                118,
+                99,
+                137,
+                20,
+                181,
+                159,
+                13
+              ]
+            },
+            {
+              "tx": "Strategy 6",
+              "spPr": {
+                "fill": {
+                  "color": "#00A9B5"
+                }
+              },
+              "val": [
+                18,
+                199,
+                117,
+                120,
+                131,
+                109,
+                43
+              ]
+            },
+            {
+              "tx": "Strategy 7",
+              "spPr": {
+                "fill": {
+                  "color": "#58508D"
+                }
+              },
+              "val": [
+                92,
+                75,
+                127,
+                120,
+                21,
+                169,
+                33
+              ]
+            },
+            {
+              "tx": "Strategy 8",
+              "spPr": {
+                "fill": {
+                  "color": "#BC5090"
+                }
+              },
+              "val": [
+                118,
+                99,
+                137,
+                20,
+                181,
+                159,
+                13
+              ]
+            }
+          ]
+        }
+      ],
+      "axes": [
+        {
+          "id": 0,
+          "kind": "cat",
+          "axPos": "b",
+          "majorTickMark": "out",
+          "tickLblPos": "low",
+          "crossBetween": "between",
+          "title": {
+            "text": "Cat Axis Title",
+            "txPr": {
+              "fontSize": 14,
+              "color": "#ED7D31"
+            }
+          },
+          "txPr": {
+            "fontSize": 12,
+            "color": "#ED7D31"
+          }
+        },
+        {
+          "id": 1,
+          "kind": "val",
+          "axPos": "l",
+          "majorTickMark": "out",
+          "tickLblPos": "nextTo",
+          "majorGridlines": {
+            "color": "#888888"
+          },
+          "title": {
+            "text": "Val Axis Title",
+            "txPr": {
+              "fontSize": 14,
+              "color": "#FFC000"
+            }
+          },
+          "txPr": {
+            "fontSize": 12,
+            "color": "#FFC000"
+          }
+        }
+      ]
+    },
+    "legend": {
+      "position": "r"
+    }
+  }
+}

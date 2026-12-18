@@ -1,0 +1,318 @@
+{
+  "slideW": 13.333,
+  "slideH": 7.5,
+  "margin": 0.15,
+  "font": "Unifont",
+  "slides": [
+    {
+      "slide": 1,
+      "case": "area/area-stacked",
+      "box": [
+        0.15,
+        0.15,
+        13.033,
+        7.2
+      ]
+    },
+    {
+      "slide": 2,
+      "case": "bar/clustered-bar/data-labels/basic",
+      "box": [
+        0.15,
+        0.15,
+        13.033,
+        7.2
+      ]
+    },
+    {
+      "slide": 4,
+      "case": "column/clustered-column/axis-titles/quarter-and-revenue",
+      "box": [
+        0.15,
+        0.15,
+        13.033,
+        7.2
+      ]
+    },
+    {
+      "slide": 5,
+      "case": "column/clustered-column/series-fill/custom-colors",
+      "box": [
+        0.15,
+        0.15,
+        13.033,
+        7.2
+      ]
+    },
+    {
+      "slide": 6,
+      "case": "column/percent-stacked-column/basic",
+      "box": [
+        0.15,
+        0.15,
+        13.033,
+        7.2
+      ]
+    },
+    {
+      "slide": 7,
+      "case": "column/stacked-column/basic",
+      "box": [
+        0.15,
+        0.15,
+        13.033,
+        7.2
+      ]
+    },
+    {
+      "slide": 8,
+      "case": "column/stacked-column/full-slide-example",
+      "box": [
+        0.15,
+        0.15,
+        13.033,
+        7.2
+      ]
+    },
+    {
+      "slide": 9,
+      "case": "line/line-basic",
+      "box": [
+        0.15,
+        0.15,
+        13.033,
+        7.2
+      ]
+    },
+    {
+      "slide": 10,
+      "case": "line/line-markers",
+      "box": [
+        0.15,
+        0.15,
+        13.033,
+        7.2
+      ]
+    },
+    {
+      "slide": 11,
+      "case": "pie/doughnut/chart-title/hidden",
+      "box": [
+        0.15,
+        0.15,
+        13.033,
+        7.2
+      ]
+    },
+    {
+      "slide": 12,
+      "case": "pie/doughnut/chart-title/shown",
+      "box": [
+        0.15,
+        0.15,
+        13.033,
+        7.2
+      ]
+    },
+    {
+      "slide": 13,
+      "case": "pie/doughnut/data-labels/category-and-percent",
+      "box": [
+        0.15,
+        0.15,
+        13.033,
+        7.2
+      ]
+    },
+    {
+      "slide": 14,
+      "case": "pie/doughnut/hole-size/center-text",
+      "box": [
+        0.15,
+        0.15,
+        13.033,
+        7.2
+      ]
+    },
+    {
+      "slide": 15,
+      "case": "pie/doughnut/legend/right",
+      "box": [
+        0.15,
+        0.15,
+        13.033,
+        7.2
+      ]
+    },
+    {
+      "slide": 16,
+      "case": "pie/doughnut/multi-ring/three-series",
+      "box": [
+        0.15,
+        0.15,
+        13.033,
+        7.2
+      ]
+    },
+    {
+      "slide": 17,
+      "case": "pie/pie/chart-title/hidden",
+      "box": [
+        0.15,
+        0.15,
+        13.033,
+        7.2
+      ]
+    },
+    {
+      "slide": 18,
+      "case": "pie/pie/chart-title/shown",
+      "box": [
+        0.15,
+        0.15,
+        13.033,
+        7.2
+      ]
+    },
+    {
+      "slide": 19,
+      "case": "pie/pie/data-labels/category",
+      "box": [
+        0.15,
+        0.15,
+        13.033,
+        7.2
+      ]
+    },
+    {
+      "slide": 20,
+      "case": "pie/pie/data-labels/percent",
+      "box": [
+        0.15,
+        0.15,
+        13.033,
+        7.2
+      ]
+    },
+    {
+      "slide": 21,
+      "case": "pie/pie/data-labels/position-best-fit",
+      "box": [
+        0.15,
+        0.15,
+        13.033,
+        7.2
+      ]
+    },
+    {
+      "slide": 22,
+      "case": "pie/pie/data-labels/position-center",
+      "box": [
+        0.15,
+        0.15,
+        13.033,
+        7.2
+      ]
+    },
+    {
+      "slide": 23,
+      "case": "pie/pie/data-labels/position-inside-end",
+      "box": [
+        0.15,
+        0.15,
+        13.033,
+        7.2
+      ]
+    },
+    {
+      "slide": 24,
+      "case": "pie/pie/data-labels/position-none",
+      "box": [
+        0.15,
+        0.15,
+        13.033,
+        7.2
+      ]
+    },
+    {
+      "slide": 25,
+      "case": "pie/pie/data-labels/position-outside-end",
+      "box": [
+        0.15,
+        0.15,
+        13.033,
+        7.2
+      ]
+    },
+    {
+      "slide": 26,
+      "case": "pie/pie/data-labels/value",
+      "box": [
+        0.15,
+        0.15,
+        13.033,
+        7.2
+      ]
+    },
+    {
+      "slide": 27,
+      "case": "pie/pie/legend/bottom",
+      "box": [
+        0.15,
+        0.15,
+        13.033,
+        7.2
+      ]
+    },
+    {
+      "slide": 28,
+      "case": "pie/pie/legend/none",
+      "box": [
+        0.15,
+        0.15,
+        13.033,
+        7.2
+      ]
+    },
+    {
+      "slide": 29,
+      "case": "pie/pie/legend/right",
+      "box": [
+        0.15,
+        0.15,
+        13.033,
+        7.2
+      ]
+    },
+    {
+      "slide": 30,
+      "case": "radar/radar-filled",
+      "box": [
+        0.15,
+        0.15,
+        13.033,
+        7.2
+      ]
+    },
+    {
+      "slide": 31,
+      "case": "scatter/bubble",
+      "box": [
+        0.15,
+        0.15,
+        13.033,
+        7.2
+      ]
+    },
+    {
+      "slide": 32,
+      "case": "scatter/scatter-basic",
+      "box": [
+        0.15,
+        0.15,
+        13.033,
+        7.2
+      ]
+    }
+  ]
+}
