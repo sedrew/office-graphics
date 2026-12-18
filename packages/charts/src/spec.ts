@@ -630,6 +630,13 @@ export interface Legend {
 export interface LayoutModes {
   xMode?: 'edge' | 'factor'
   yMode?: 'edge' | 'factor'
+  /**
+   * `c:wMode` / `c:hMode` — `factor` (default): w / h are the size, fractions
+   * of the chart; `edge`: they are the right / bottom edge (size = w − x).
+   * Edge sizes are taken with an edge-mode x / y only.
+   */
+  wMode?: 'edge' | 'factor'
+  hMode?: 'edge' | 'factor'
 }
 
 // ── top level ──────────────────────────────────────────────

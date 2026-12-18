@@ -52,7 +52,7 @@ TODO в коде и сверке с типами / рендером (`charts/src
 | 3.3 | Заголовок оси: `title/layout`, `title/spPr`, собственный `bodyPr/@rot` (сейчас всегда ±90°) | `parts/axis.ts` | S–M | P2 |
 | 3.4 | Поворот заголовка диаграммы (`bodyPr/@rot`) | `paint/chart.ts` | S | P2 |
 | 3.5 | `bodyPr/@vert` (`wordArtVert` — «столбиком», частый у вертикальной оси), `@anchor`, `@wrap`, `l/t/r/bIns`, `spAutoFit` | текст, подписи | M | P3 |
-| 3.6 | `manualLayout/wMode`, `hMode` = `edge` (w/h как правая/нижняя граница) | `resolve.ts` / layout | S | P2 |
+| 3.6 ✅ | `manualLayout/wMode`, `hMode` = `edge` (w/h как правая/нижняя граница) | `resolve.ts` / layout | S | P2 |
 | 3.7 | `dispUnitsLbl`: `layout`, `spPr` | `parts/axis.ts` | S | P3 |
 | 3.8 | `trendlineLbl`: `layout`, `tx`, `spPr` | `parts/trend-draw.ts` | S | P3 |
 | 3.9 | Эффекты (`effectLst`) в `spPr` элементов диаграммы (ряды, область, подписи, легенда) и `effectRef` из `c:style` | `surface/paint-svg.ts` + `shapes/effect-svg` логика | M–L | P3 |

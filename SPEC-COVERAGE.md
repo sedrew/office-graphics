@@ -503,7 +503,7 @@ PowerPoint вставляет 3D-область картинкой, поэтом
 | `title/tx/rich/bodyPr/@rot` | ❌ | Повёрнутый заголовок диаграммы |
 | `manualLayout/layoutTarget` | ✅ | `inner` / `outer` (`plotArea.layout.target`); без значения — `inner`, как пишет PowerPoint (по схеме по умолчанию `outer`) |
 | `manualLayout/xMode`, `yMode` = `factor` | ✅ | Смещение от автоматической позиции (область построения, легенда, заголовок); без значения — `edge`, как пишет Office. Значения вне диапазона → раскладка отбрасывается целиком (MS-OI29500) |
-| `manualLayout/wMode`, `hMode` = `edge` | ❌ | `w`/`h` как правая/нижняя граница, а не размер |
+| `manualLayout/wMode`, `hMode` = `edge` | ✅ | `w`/`h` — правая/нижняя граница (размер = край − x/y) у области построения и легенды; при `xMode`/`yMode` = `factor` не применяется |
 | `legend/layout/manualLayout` у `legendEntry` | — |  |
 | `chartSpace/date1904` | ❌ | Система дат 1904 — сдвиг серийных дат на 1462 дня в подписях и оси дат |
 | `chartSpace/lang` | ❌ | Язык по умолчанию (разделители чисел, названия месяцев в форматах) |

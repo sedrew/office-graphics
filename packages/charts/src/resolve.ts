@@ -1192,11 +1192,30 @@ export function errStroke(e: ErrorBars, theme: ChartTheme): Stroke {
  * −1…1 (factor), w / h within 0…1 — out of range, Office drops the whole
  * layout and places the element automatically (MS-OI29500).
  */
-function okLayout<L extends { x: number; y: number; w?: number; h?: number; xMode?: string; yMode?: string }>(l: L | undefined): L | null {
-  if (!l) return null
+function okLayout<L extends { x: number; y: number; w?: number; h?: number; xMode?: string; yMode?: string; wMode?: string; hMode?: string }>(
+  lIn: L | undefined,
+): L | null {
+  if (!lIn) return null
+  const l = edgeSizes(lIn)
   const pos = (v: number, mode?: string) => Number.isFinite(v) && v <= 1 && v >= (mode === 'factor' ? -1 : 0)
   const size = (v?: number) => v == null || (Number.isFinite(v) && v >= 0 && v <= 1)
   return pos(l.x, l.xMode) && pos(l.y, l.yMode) && size(l.w) && size(l.h) ? l : null
+}
+
+/**
+ * `c:wMode` / `c:hMode` `edge` → sizes: w / h given as the right / bottom edge
+ * become edge − x / y. Only with an edge-mode x / y (a factor x is relative
+ * to a position known only at layout time); the result is in factor mode.
+ */
+function edgeSizes<L extends { x: number; y: number; w?: number; h?: number; xMode?: string; yMode?: string; wMode?: string; hMode?: string }>(l: L): L {
+  const wEdge = l.wMode === 'edge' && l.w != null && l.xMode !== 'factor'
+  const hEdge = l.hMode === 'edge' && l.h != null && l.yMode !== 'factor'
+  if (!wEdge && !hEdge) return l
+  return {
+    ...l,
+    ...(wEdge ? { w: l.w! - l.x, wMode: 'factor' } : {}),
+    ...(hEdge ? { h: l.h! - l.y, hMode: 'factor' } : {}),
+  }
 }
 
 /** The default chart colours under a colour map (only those the caller's theme didn't set). */
