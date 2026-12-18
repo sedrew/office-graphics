@@ -9,7 +9,7 @@ import type { Box } from 'core/geometry/types.js'
 import { partition } from 'core/geometry/partition.js'
 import { linearScale, logScale, bandScale } from 'core/geometry/scale.js'
 import type { MeasureText, MeasuredText } from '../measure/text.js'
-import type { Stroke, Surface } from '../surface/types.js'
+import type { Paint, Stroke, Surface } from '../surface/types.js'
 import type { ChartModel } from '../resolve.js'
 import { layoutLegend, drawLegend, type LegendLayout } from './parts/legend.js'
 import { drawGridlines } from './parts/gridlines.js'
@@ -67,6 +67,14 @@ export interface PaintCtx {
 }
 
 // Frame metrics measured on PowerPoint 16.93 (`tests/layout`), on top of the
+/** The title box's side inset past its text, pt (measured). */
+const TITLE_INSET = 3.6
+
+/** A title / legend box (`c:spPr`): the outline is centred on the box edge, like the plot area's. */
+function paintPartBox(surface: Surface, b: Box, look: { fill: Paint | null; stroke: Stroke | null }): void {
+  surface.rect(b, { fill: look.fill ?? undefined, stroke: look.stroke ?? undefined })
+}
+
 // chartSpace padding (default 5): the title and the legend sit EDGE in from the
 // chart edge, the plot (with its axis gutters) MARGIN in, and GAP separates
 // title → plot and plot → legend.
@@ -521,15 +529,28 @@ export function paintChart(model: ChartModel, surface: Surface, ctxIn: PaintCtx)
   // ── title ──────────────────────────────────────────────
   if (model.title && titleMeasured) {
     const at = titleAt ?? (titleBox ? { x: titleBox.x, y: titleBox.y + (titleBox.h - titleMeasured.h) / 2 } : null)
+    const tbox = model.title.box
+    const fs = model.title.runs[0]?.fontSize ?? DEFAULTS.titleFontSize
     if (at)
-      surface.layer('title', () =>
-        surface.text(titleMeasured.layout, at, undefined, { role: 'title' }),
-      )
+      surface.layer('title', () => {
+        // `c:title/c:spPr`: the text plus 3.6 pt a side, the title band tall
+        // (PowerPoint 16.93: "Sales" at 14.4 / 19.2 pt → 43.1 × 21.72 / 55.5 × 27.96)
+        if (tbox) {
+          const band = titleBand(fs) + (titleMeasured.lines - 1) * 1.3 * fs
+          const y = titleBox ? titleBox.y : at.y - (band - titleMeasured.h) / 2
+          paintPartBox(surface, { x: at.x - TITLE_INSET, y, w: titleMeasured.w + 2 * TITLE_INSET, h: band }, tbox)
+        }
+        surface.text(titleMeasured.layout, at, undefined, { role: 'title' })
+      })
   }
 
   // ── legend ─────────────────────────────────────────────
   if (legendLayout && legendBox && model.legend) {
-    surface.layer('legend', () => drawLegend(surface, legendLayout, legendBox))
+    const lbox = model.legend.box
+    surface.layer('legend', () => {
+      if (lbox) paintPartBox(surface, legendBox, lbox)
+      drawLegend(surface, legendLayout, legendBox)
+    })
   }
 }
 

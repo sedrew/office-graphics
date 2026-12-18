@@ -147,6 +147,8 @@ export interface Title {
    * as fractions of the chart area. Overrides the automatic centered strip.
    */
   layout?: { x: number; y: number } & LayoutModes
+  /** `c:title/c:spPr` — the title box's fill and outline (text width + 3.6 pt a side × the title band, measured). */
+  spPr?: ShapeProps
 }
 
 // ── data labels (c:dLbls) ──────────────────────────────────
@@ -570,6 +572,8 @@ export interface Legend {
    * `factor`: x / y are offsets from the automatic position instead.
    */
   layout?: { x: number; y: number; w?: number; h?: number } & LayoutModes
+  /** `c:legend/c:spPr` — the legend box's fill and outline. */
+  spPr?: ShapeProps
 }
 
 /**

@@ -47,8 +47,8 @@ TODO в коде и сверке с типами / рендером (`charts/src
 
 | # | Что отсутствует | Где | Сложн. | Приор. |
 |---|---|---|---|---|
-| 3.1 | `title/spPr` — заливка и рамка заголовка диаграммы | `spec.ts` (`Title`), `paint/chart.ts` | S | P2 |
-| 3.2 | `legend/spPr` — заливка и рамка легенды | `spec.ts` (`Legend`), `parts/legend.ts` | S | P2 |
+| 3.1 ✅ | `title/spPr` — заливка и рамка заголовка диаграммы | `spec.ts` (`Title`), `paint/chart.ts` | S | P2 |
+| 3.2 ✅ | `legend/spPr` — заливка и рамка легенды | `spec.ts` (`Legend`), `parts/legend.ts` | S | P2 |
 | 3.3 | Заголовок оси: `title/layout`, `title/spPr`, собственный `bodyPr/@rot` (сейчас всегда ±90°) | `parts/axis.ts` | S–M | P2 |
 | 3.4 | Поворот заголовка диаграммы (`bodyPr/@rot`) | `paint/chart.ts` | S | P2 |
 | 3.5 | `bodyPr/@vert` (`wordArtVert` — «столбиком», частый у вертикальной оси), `@anchor`, `@wrap`, `l/t/r/bIns`, `spAutoFit` | текст, подписи | M | P3 |

@@ -130,6 +130,8 @@ export interface ChartModel {
     layout: ({ x: number; y: number } & LayoutModes) | null
     /** Drawn over the plot — no band reserved. */
     overlay: boolean
+    /** `c:title/c:spPr` — the box's fill / outline; null = none. */
+    box: { fill: Paint | null; stroke: Stroke | null } | null
   } | null
   legend: {
     pos: 'l' | 'r' | 't' | 'b' | 'tr'
@@ -140,6 +142,8 @@ export interface ChartModel {
     layout: ({ x: number; y: number; w?: number; h?: number } & LayoutModes) | null
     /** `c:legend/c:txPr` — the entries' text (an entry's own `txPr` still wins). */
     font: Omit<TextRunLike, 'text'> | null
+    /** `c:legend/c:spPr` — the box's fill / outline; null = none. */
+    box: { fill: Paint | null; stroke: Stroke | null } | null
   } | null
   /** `c:plotArea/c:spPr` on the inner plot box. */
   plotAreaFill: { fill: Paint | null; stroke: Stroke | null } | null
@@ -418,6 +422,7 @@ export function resolveChart(
       paraAlign: spec.title.paraAlign,
       layout: okLayout(spec.title.layout),
       overlay: !!spec.title.overlay,
+      box: resolvePartBox(spec.title.spPr, theme),
     }
   }
 
@@ -763,7 +768,7 @@ export function resolveChart(
         const tx = own.find((o) => o.idx === i)?.txPr
         return tx ? { ...e, font: tickFont(tx, theme) } : e
       })
-    legend = { pos, entries: shown, overlay: !!spec.legend.overlay, layout: okLayout(spec.legend.layout), font: spec.legend.txPr ? tickFont(spec.legend.txPr, theme) : null }
+    legend = { pos, entries: shown, overlay: !!spec.legend.overlay, layout: okLayout(spec.legend.layout), font: spec.legend.txPr ? tickFont(spec.legend.txPr, theme) : null, box: resolvePartBox(spec.legend.spPr, theme) }
   }
 
   return {
@@ -1097,6 +1102,14 @@ function resolvePlotAreaFill(sp: ShapeProps | undefined, theme: ChartTheme): Cha
     fill: sp.fill === 'none' ? null : sp.fill ? resolveFill(sp.fill, '#FFFFFF', theme) : styled,
     stroke: resolveLine(sp.line, '#000000', theme) ?? null,
   }
+}
+
+/** A title / legend `c:spPr` → its box paint: no fill and no line unless asked (Office's default for both). */
+function resolvePartBox(sp: ShapeProps | undefined, theme: ChartTheme): { fill: Paint | null; stroke: Stroke | null } | null {
+  if (!sp) return null
+  const fill = sp.fill && sp.fill !== 'none' ? resolveFill(sp.fill, '#FFFFFF', theme) : null
+  const stroke = resolveLine(sp.line, '#000000', theme) ?? null
+  return fill || stroke ? { fill, stroke } : null
 }
 
 /** `spPr.line` → `Stroke`; `'none'` → null; absent → undefined (painter default). */
