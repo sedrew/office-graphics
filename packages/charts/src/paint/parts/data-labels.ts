@@ -21,6 +21,7 @@ import type { BarRect } from '@office-graphics/core/geometry/band.js'
 import type { MeasureText, MeasuredText } from '../../measure/text.js'
 import { resolvePreset, type PresetName } from '@office-graphics/core/shape/index.js'
 import type { Stroke, Surface, TextLayout, TextRunLike } from '../../surface/types.js'
+import { point } from '../anim.js'
 import type { LabelShape } from '../../spec.js'
 import { rotatedExtent, rotatedOrigin } from './rotated.js'
 import { LABEL_INSET, LABEL_KEY, labelPad, type LabelLook } from './label-content.js'
@@ -184,8 +185,10 @@ export function drawBarLabels(surface: Surface, inp: BarLabelsInput): BarLabelBo
       : { x: r.x + r.w / 2, y: r.negative ? r.y + r.h : r.y }
     const tip = horizontal ? { x: anchor.x - sign * inset, y: anchor.y } : { x: anchor.x, y: anchor.y + sign * inset }
     const box = { x, y, w: m.w, h: m.h }
-    drawLabel(surface, t, box, spec, pad, tip)
-    if (spec.offset) drawLeader(surface, anchor, box, spec.leader)
+    point(surface, r.series, r.category, () => {
+      drawLabel(surface, t, box, spec, pad, tip)
+      if (spec.offset) drawLeader(surface, anchor, box, spec.leader)
+    })
     boxes.push({ series: r.series, category: r.category, text, x, y, w: m.w, h: m.h })
   }
 
@@ -369,8 +372,10 @@ export function drawPointLabels(surface: Surface, inp: PointLabelsInput): BarLab
       y += spec.offset.dy
     }
     const box = { x, y, w: m.w, h: m.h }
-    drawLabel(surface, t, box, spec, pad, p)
-    if (spec.offset) drawLeader(surface, p, box, spec.leader)
+    point(surface, p.series, p.category, () => {
+      drawLabel(surface, t, box, spec, pad, p)
+      if (spec.offset) drawLeader(surface, p, box, spec.leader)
+    })
     boxes.push({ series: p.series, category: p.category, text, x, y, w: m.w, h: m.h })
   }
   return boxes

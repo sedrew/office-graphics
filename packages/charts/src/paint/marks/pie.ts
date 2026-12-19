@@ -19,6 +19,7 @@ import { DEFAULTS } from '../../spec.js'
 import { pointDl, labelText } from '../parts/label-content.js'
 import { labelFont as dlFont, labelExtras } from '../parts/label-look.js'
 import { measureLabel, drawLabel, drawLeader, type LabelSpec } from '../parts/data-labels.js'
+import { animating, background, point as animPoint, scoped } from '../anim.js'
 
 const LABEL_GAP = 12
 const SEPARATOR = { paint: { kind: 'solid' as const, color: '#FFFFFF' }, width: 1 }
@@ -83,11 +84,12 @@ export function drawPie(model: ChartModel, surface: Surface, plot: Box, measure:
       h: m.h,
       lines,
       spec,
-      draw: (b: Box, anchor: Pt) => {
-        const box = spec.offset ? { ...b, x: b.x + spec.offset.dx, y: b.y + spec.offset.dy } : b
-        drawLabel(surface, t, box, spec, pad, anchor)
-        if (spec.offset) drawLeader(surface, anchor, box, spec.leader)
-      },
+      draw: (b: Box, anchor: Pt) =>
+        animPoint(surface, rings.length - 1, i, () => {
+          const box = spec.offset ? { ...b, x: b.x + spec.offset.dx, y: b.y + spec.offset.dy } : b
+          drawLabel(surface, t, box, spec, pad, anchor)
+          if (spec.offset) drawLeader(surface, anchor, box, spec.leader)
+        }),
     }
   })
   const showLabels = labelItems.some((x) => x != null)
@@ -139,7 +141,16 @@ export function drawPie(model: ChartModel, surface: Surface, plot: Box, measure:
       // 270° gauge needle still runs white (centre) → navy (tip) at any angle.
       // a point's own `dPt/spPr/a:ln` wins over the series outline
       const own = ring.pointLines?.[sl.index]
-      surface.path(sl.path, { fill, stroke: own === null ? undefined : (own ?? stroke) })
+      const draw = () => surface.path(sl.path, { fill, stroke: own === null ? undefined : (own ?? stroke) })
+      if (!animating(surface)) draw()
+      else {
+        const off = (explodeByRing[ri]?.[sl.index] ?? 0) * ringOuter
+        animPoint(surface, ri, sl.index, draw, {
+          center: { x: cx + off * Math.sin(sl.midAngle), y: cy - off * Math.cos(sl.midAngle) },
+          angles: [(sl.startAngle * 180) / Math.PI, (sl.endAngle * 180) / Math.PI],
+          radius: [ringInner, ringOuter],
+        })
+      }
     }
 
     // labels only on the outermost ring, grouped by each point's position:
@@ -171,7 +182,7 @@ export function drawPie(model: ChartModel, surface: Surface, plot: Box, measure:
   // centre text in the hole
   if (pie.centerText && holeR > 6) {
     const m = measure(pie.centerText.runs, { maxWidth: holeR * 1.7, align: 'c', wrap: true })
-    surface.text(m.layout, { x: cx - (holeR * 1.7) / 2, y: cy - m.h / 2 })
+    background(surface, 'center-text', () => surface.text(m.layout, { x: cx - (holeR * 1.7) / 2, y: cy - m.h / 2 }))
   }
 }
 
@@ -204,6 +215,8 @@ export function drawInsideLabels(
   measured: (MeasuredText | PieLabel | null)[],
   /** `radius`: label centres on that circle. `rim`: label boxes tucked just inside it. `ringOuter`: the rim a moved label's leader starts from. */
   o: { cx: number; cy: number; radius?: number; rim?: number; fontSize?: number; ringOuter?: number },
+  /** Animation groups for bare-text labels: a slice's category (null = a combined slice, series 0). */
+  cat?: (sliceIndex: number) => number | null,
 ): void {
   for (const sl of slices) {
     const m = measured[sl.index]
@@ -221,7 +234,13 @@ export function drawInsideLabels(
     const box = { x: x - m.w / 2, y: y - m.h / 2, w: m.w, h: m.h }
     const R = o.ringOuter ?? o.rim ?? radius
     if ('draw' in m) m.draw(box, { x: o.cx + R * dx, y: o.cy + R * dy })
-    else surface.text(m.layout, box)
+    else if (!cat) surface.text(m.layout, box)
+    else {
+      const c = cat(sl.index)
+      const draw = () => surface.text(m.layout, box)
+      if (c == null) scoped(surface, { role: 'series-extra', series: 0 }, draw)
+      else animPoint(surface, 0, c, draw)
+    }
   }
 }
 

@@ -11,8 +11,11 @@ import type { Box, Pt } from '@office-graphics/core/geometry/types.js'
 import { linePath, smoothPath } from '@office-graphics/core/geometry/spline.js'
 import type { Paint, Stroke, Surface } from '../../surface/types.js'
 import { drawMarker, type MarkerStyle } from './line.js'
+import { animating, point, runLengths, scoped } from '../anim.js'
 
 export interface ScatterSeriesDraw {
+  /** Animation groups: the series' index (points are its categories). */
+  series?: number
   points: Pt[]
   /** Per-point bubble radius (pt). Absent = plain scatter. */
   sizes?: number[]
@@ -35,8 +38,10 @@ export interface ScatterSeriesDraw {
 }
 
 export function drawScatter(surface: Surface, plot: Box, series: ScatterSeriesDraw[]): void {
+  const anim = animating(surface)
   surface.clipRect(plot, () => {
     for (const s of series) {
+      const grouped = anim && s.series != null
       if (s.connect && s.points.length >= 2) {
         const stroke = {
           paint: { kind: 'solid' as const, color: s.color },
@@ -44,28 +49,36 @@ export function drawScatter(surface: Surface, plot: Box, series: ScatterSeriesDr
           cap: 'round' as const,
           join: 'round' as const,
         }
-        surface.path(s.smooth ? smoothPath(s.points) : linePath(s.points), { stroke })
+        const cmds = s.smooth ? smoothPath(s.points) : linePath(s.points)
+        if (grouped)
+          scoped(surface, { role: 'series-line', series: s.series, hints: runLengths(cmds, s.points.map((_, i) => i)) }, () => surface.path(cmds, { stroke }))
+        else surface.path(cmds, { stroke })
       }
       for (let i = 0; i < s.points.length; i++) {
-        const p = s.points[i]
-        if (s.sizes && s.bubble) {
-          const b = s.bubble
-          const fill = b.pointFills?.[i] !== undefined ? b.pointFills[i] : b.fill
-          const line = b.pointLines?.[i] !== undefined ? b.pointLines[i] : b.line
-          if (!fill && !line) continue
-          surface.circle(p, Math.max(0.5, s.sizes[i] ?? 0), {
-            ...(fill ? { fill } : {}),
-            ...(line ? { stroke: line } : {}),
-          })
-        } else if (s.sizes) {
-          surface.circle(p, Math.max(1, s.sizes[i] ?? 0), {
-            fill: { kind: 'solid', color: s.color },
-            stroke: { paint: { kind: 'solid', color: s.color }, width: 1 },
-          })
-        } else if (s.marker.symbol !== 'none') {
-          drawMarker(surface, p, s.marker)
-        }
+        if (grouped) point(surface, s.series!, i, () => drawScatterPoint(surface, s, i))
+        else drawScatterPoint(surface, s, i)
       }
     }
   })
+}
+
+function drawScatterPoint(surface: Surface, s: ScatterSeriesDraw, i: number): void {
+  const p = s.points[i]
+  if (s.sizes && s.bubble) {
+    const b = s.bubble
+    const fill = b.pointFills?.[i] !== undefined ? b.pointFills[i] : b.fill
+    const line = b.pointLines?.[i] !== undefined ? b.pointLines[i] : b.line
+    if (!fill && !line) return
+    surface.circle(p, Math.max(0.5, s.sizes[i] ?? 0), {
+      ...(fill ? { fill } : {}),
+      ...(line ? { stroke: line } : {}),
+    })
+  } else if (s.sizes) {
+    surface.circle(p, Math.max(1, s.sizes[i] ?? 0), {
+      fill: { kind: 'solid', color: s.color },
+      stroke: { paint: { kind: 'solid', color: s.color }, width: 1 },
+    })
+  } else if (s.marker.symbol !== 'none') {
+    drawMarker(surface, p, s.marker)
+  }
 }

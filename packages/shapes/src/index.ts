@@ -38,7 +38,7 @@ export {
   type ShapeGeometry,
 } from './geometry.js'
 
-export { renderShapeSVG, DEFAULT_FILL, type RenderOpts, type RenderResult } from './render.js'
+export { renderShapeSVG, DEFAULT_FILL, type RenderOpts, type RenderResult, type ShapeAnimHints } from './render.js'
 export {
   toDrawingML,
   type DrawingMLShape,

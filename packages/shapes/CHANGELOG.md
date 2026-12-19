@@ -1,5 +1,12 @@
 # Changelog — @office-graphics/shapes
 
+## Unreleased
+
+- `renderShapeSVG(…, { animatable: true, name })`: the drawing in
+  `<g data-og-role="shape">` › `<g data-og-role="body">` with bbox (with /
+  without effects), rotation-origin and flip hints; `RenderResult.anim`.
+  Output without the option is unchanged byte for byte.
+
 ## 0.1.2 — 2026-12-19
 
 Use this version: same contents as 0.1.1, published with correct registry

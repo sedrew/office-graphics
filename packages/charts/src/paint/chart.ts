@@ -56,6 +56,7 @@ import type { Pt } from '@office-graphics/core/geometry/types.js'
 import type { ChartTheme } from '../theme.js'
 import { resolveColor, hex, seriesColor } from '../theme.js'
 import { fontLineHeight, titleLine } from '../font-metrics.js'
+import { scoped, point, background, withSeriesBase } from './anim.js'
 import type { ResolvedSeries, ResolvedPlot } from '../resolve.js'
 import type { ResolvedValueAxis, ResolvedCategoryAxis } from '../resolve-axes.js'
 import type { LayoutDump } from '../debug.js'
@@ -100,9 +101,11 @@ export function paintChart(model: ChartModel, surface: Surface, ctxIn: PaintCtx)
   if (model.frame && (model.frame.fill || model.frame.stroke)) {
     const fw = model.frame.stroke?.width ?? 0
     const half = fw / 2
-    surface.rect(
-      { x: half, y: half, w: ctx.width - fw, h: ctx.height - fw },
-      { fill: model.frame.fill ?? undefined, stroke: model.frame.stroke ?? undefined, r: model.frame.radius || undefined },
+    background(surface, 'frame', () =>
+      surface.rect(
+        { x: half, y: half, w: ctx.width - fw, h: ctx.height - fw },
+        { fill: model.frame!.fill ?? undefined, stroke: model.frame!.stroke ?? undefined, r: model.frame!.radius || undefined },
+      ),
     )
   }
 
@@ -375,13 +378,15 @@ export function paintChart(model: ChartModel, surface: Surface, ctxIn: PaintCtx)
   // (the plot area's own fill / outline — `c:plotArea/c:spPr` — follows the frame)
   if (model.chartSpace.fill || model.chartSpace.stroke) {
     const half = borderW / 2
-    surface.rect(
-      { x: chartArea.x + half, y: chartArea.y + half, w: chartArea.w - borderW, h: chartArea.h - borderW },
-      {
-        fill: model.chartSpace.fill ?? undefined,
-        stroke: model.chartSpace.stroke ?? undefined,
-        r: model.chartSpace.radius || undefined,
-      },
+    background(surface, 'chart-area', () =>
+      surface.rect(
+        { x: chartArea.x + half, y: chartArea.y + half, w: chartArea.w - borderW, h: chartArea.h - borderW },
+        {
+          fill: model.chartSpace.fill ?? undefined,
+          stroke: model.chartSpace.stroke ?? undefined,
+          r: model.chartSpace.radius || undefined,
+        },
+      ),
     )
   }
 
@@ -485,43 +490,50 @@ export function paintChart(model: ChartModel, surface: Surface, ctxIn: PaintCtx)
     surface.layer('marks', () => {
       // stock: high-low lines, then the up/down boxes, under the series' markers
       if (model.stock && model.plots[0]) drawStock(surface, model.stock, model.plots[0].series, anchors, band.step, valScale)
+      let seriesBase = 0
       for (const rp of model.plots) {
-        const axis = rp.secondary && value2 ? value2 : value
-        const scale = rp.secondary && value2 ? val2Scale : valScale
-        // bars and areas grow from where the category axis crosses (the secondary axis: from 0)
-        const cross = rp.secondary && value2 ? Math.max(value2.domain[0], Math.min(value2.domain[1], 0)) : cat.crossValue
-        const base = Math.max(plotArea.y, Math.min(plotArea.y + plotArea.h, scale(cross)))
-        const rects =
-          rp.kind === 'bar' ? drawColBarPlot(surface, plotArea, rp, scale, axis, ctx.measure, model.theme, ctx.dump, base, cross) : null
-        // group lines (`c:dropLines`, `c:hiLowLines`, `c:upDownBars`): PowerPoint 16.93
-        // draws a line chart's drop / high-low lines under the series and its up / down
-        // bars over them; an area's drop lines over the areas
-        const groupRows =
-          rp.lines && (rp.kind === 'line' || rp.kind === 'area') ? stackLines(rp.series, (rp.line ?? rp.area)!.grouping, model.dispBlanksAs) : null
-        const group = (over: boolean) =>
-          groupRows && drawGroupLines(surface, rp.lines!, groupRows, anchors, band.step, scale, base, over, rp.kind === 'area')
-        group(false)
-        if (rp.kind === 'line')
-          drawColLinePlot(surface, plotArea, rp, scale, anchors, model.dispBlanksAs, model.theme, axis, ctx.measure, cat.time?.filled)
-        else if (rp.kind === 'area') {
-          drawColAreaPlot(surface, plotArea, rp, scale, anchors, model.dispBlanksAs, base, cat.time?.filled)
-          drawAreaLabels(surface, rp, scale, anchors, model.dispBlanksAs, base, model.theme, axis, ctx.measure)
-        }
-        group(true)
-        // trendlines + error bars: x = category number 1…n
-        const step = anchors.length > 1 ? anchors[1] - anchors[0] : 0
-        const px = (x: number, v: number) => ({ x: anchors[0] + (x - 1) * step, y: scale(v) })
-        rp.series.forEach((s, si) => {
-          if (!s.trendline?.length && !s.errBars?.length) return
-          const ts = { xs: s.values.map((_, i) => i + 1), ys: s.values, trendline: s.trendline, errBars: s.errBars }
-          const at = (i: number) => {
-            const v = s.values[i]
-            if (v == null) return null
-            const r = rects?.find((q) => q.series === si && q.category === i)
-            return r ? { x: r.x + r.w / 2, y: scale(v) } : { x: anchors[i], y: scale(v) }
+        const plotBase = seriesBase
+        seriesBase += rp.series.length
+        withSeriesBase(plotBase, () => {
+          const axis = rp.secondary && value2 ? value2 : value
+          const scale = rp.secondary && value2 ? val2Scale : valScale
+          // bars and areas grow from where the category axis crosses (the secondary axis: from 0)
+          const cross = rp.secondary && value2 ? Math.max(value2.domain[0], Math.min(value2.domain[1], 0)) : cat.crossValue
+          const base = Math.max(plotArea.y, Math.min(plotArea.y + plotArea.h, scale(cross)))
+          const rects =
+            rp.kind === 'bar' ? drawColBarPlot(surface, plotArea, rp, scale, axis, ctx.measure, model.theme, ctx.dump, base, cross) : null
+          // group lines (`c:dropLines`, `c:hiLowLines`, `c:upDownBars`): PowerPoint 16.93
+          // draws a line chart's drop / high-low lines under the series and its up / down
+          // bars over them; an area's drop lines over the areas
+          const groupRows =
+            rp.lines && (rp.kind === 'line' || rp.kind === 'area') ? stackLines(rp.series, (rp.line ?? rp.area)!.grouping, model.dispBlanksAs) : null
+          const group = (over: boolean) =>
+            groupRows && drawGroupLines(surface, rp.lines!, groupRows, anchors, band.step, scale, base, over, rp.kind === 'area')
+          group(false)
+          if (rp.kind === 'line')
+            drawColLinePlot(surface, plotArea, rp, scale, anchors, model.dispBlanksAs, model.theme, axis, ctx.measure, cat.time?.filled)
+          else if (rp.kind === 'area') {
+            drawColAreaPlot(surface, plotArea, rp, scale, anchors, model.dispBlanksAs, base, cat.time?.filled)
+            drawAreaLabels(surface, rp, scale, anchors, model.dispBlanksAs, base, model.theme, axis, ctx.measure)
           }
-          drawErrorBars(surface, ts, px, (e) => errStroke(e, model.theme), at)
-          drawTrendlines(surface, plotArea, drawBox, ts, px, (t) => trendStroke(t, model.theme), trendFont(model.theme), ctx.measure, true)
+          group(true)
+          // trendlines + error bars: x = category number 1…n
+          const step = anchors.length > 1 ? anchors[1] - anchors[0] : 0
+          const px = (x: number, v: number) => ({ x: anchors[0] + (x - 1) * step, y: scale(v) })
+          rp.series.forEach((s, si) => {
+            if (!s.trendline?.length && !s.errBars?.length) return
+            const ts = { xs: s.values.map((_, i) => i + 1), ys: s.values, trendline: s.trendline, errBars: s.errBars }
+            const at = (i: number) => {
+              const v = s.values[i]
+              if (v == null) return null
+              const r = rects?.find((q) => q.series === si && q.category === i)
+              return r ? { x: r.x + r.w / 2, y: scale(v) } : { x: anchors[i], y: scale(v) }
+            }
+            scoped(surface, { role: 'series-extra', series: si }, () => {
+              drawErrorBars(surface, ts, px, (e) => errStroke(e, model.theme), at)
+              drawTrendlines(surface, plotArea, drawBox, ts, px, (t) => trendStroke(t, model.theme), trendFont(model.theme), ctx.measure, true)
+            })
+          })
         })
       }
     })
@@ -541,7 +553,7 @@ export function paintChart(model: ChartModel, surface: Surface, ctxIn: PaintCtx)
     )
     if (table)
       surface.layer('category-axis', () =>
-        drawDataTable(surface, model, plotArea, boundaries, table, tNames, tHead, tRow, value.format, ctx.measure),
+        background(surface, 'data-table', () => drawDataTable(surface, model, plotArea, boundaries, table, tNames, tHead, tRow, value.format, ctx.measure)),
       )
     if (va)
       surface.layer('value-axis', () =>
@@ -677,6 +689,7 @@ function paintScatter(
       marker: resolveMarker(s, si, model.theme),
       connect,
       smooth,
+      series: si,
       bubble: sizeToR && s.size
         ? { fill: s.noFill ? null : s.fill, line: s.line, pointFills: s.pointFills, pointLines: s.pointLines }
         : undefined,
@@ -689,8 +702,10 @@ function paintScatter(
     model.series.forEach((s, si) => {
       if (!s.trendline?.length && !s.errBars?.length) return
       const ts = { xs: s.x ?? [], ys: s.y ?? [], trendline: s.trendline, errBars: s.errBars }
-      drawErrorBars(surface, ts, px, (e) => errStroke(e, model.theme), (i) => draw[si].points[i] ?? null)
-      drawTrendlines(surface, plot, labelBounds ?? plot, ts, px, (t) => trendStroke(t, model.theme), trendFont(model.theme), measure)
+      scoped(surface, { role: 'series-extra', series: si }, () => {
+        drawErrorBars(surface, ts, px, (e) => errStroke(e, model.theme), (i) => draw[si].points[i] ?? null)
+        drawTrendlines(surface, plot, labelBounds ?? plot, ts, px, (t) => trendStroke(t, model.theme), trendFont(model.theme), measure)
+      })
     })
   })
   // labels: beside each point (default right), a series' own over the plot's
@@ -907,7 +922,10 @@ function drawColLinePlot(
     const pts = stacked[si]
       .map((v, i) => (v == null ? null : ({ x: anchors[i], y: scale(v) } as Pt)))
       .filter((_, i) => !filled || filled[i])
+    const cats = stacked[si].map((_, i) => i).filter((i) => !filled || filled[i])
     drawLine(surface, {
+      series: si,
+      categories: cats,
       plot,
       points: pts,
       color: s.color,
@@ -960,15 +978,17 @@ function drawStock(
   anchors.forEach((x, i) => {
     const hi = high.values[i]
     const lo = low.values[i]
-    if (st.hiLowLines && hi != null && lo != null) surface.line({ x, y: scale(hi) }, { x, y: scale(lo) }, st.hiLowLines)
-    const o = open?.values[i]
-    const c = close?.values[i]
-    if (st.upDownBars && o != null && c != null && o !== c) {
-      const w = step / (1 + st.upDownBars.gapWidth / 100)
-      const look = c > o ? st.upDownBars.up : st.upDownBars.down
-      const y0 = scale(Math.max(o, c))
-      surface.rect({ x: x - w / 2, y: y0, w, h: scale(Math.min(o, c)) - y0 }, { fill: look.fill ?? undefined, stroke: look.stroke ?? undefined })
-    }
+    scoped(surface, { role: 'group-line', category: i }, () => {
+      if (st.hiLowLines && hi != null && lo != null) surface.line({ x, y: scale(hi) }, { x, y: scale(lo) }, st.hiLowLines)
+      const o = open?.values[i]
+      const c = close?.values[i]
+      if (st.upDownBars && o != null && c != null && o !== c) {
+        const w = step / (1 + st.upDownBars.gapWidth / 100)
+        const look = c > o ? st.upDownBars.up : st.upDownBars.down
+        const y0 = scale(Math.max(o, c))
+        surface.rect({ x: x - w / 2, y: y0, w, h: scale(Math.min(o, c)) - y0 }, { fill: look.fill ?? undefined, stroke: look.stroke ?? undefined })
+      }
+    })
   })
 }
 
@@ -991,22 +1011,25 @@ function drawGroupLines(
   area: boolean,
 ): void {
   if (gl.drop && over === area)
-    for (const row of rows)
+    rows.forEach((row, si) =>
       anchors.forEach((x, i) => {
         const v = row[i]
-        if (v != null) surface.line({ x, y: scale(v) }, { x, y: base }, gl.drop!)
-      })
+        if (v != null) point(surface, si, i, () => surface.line({ x, y: scale(v) }, { x, y: base }, gl.drop!))
+      }),
+    )
   anchors.forEach((x, i) => {
     const vs = rows.map((r) => r[i]).filter((v): v is number => v != null)
-    if (gl.hiLow && !over && vs.length > 1) surface.line({ x, y: scale(Math.max(...vs)) }, { x, y: scale(Math.min(...vs)) }, gl.hiLow)
     const o = rows[0]?.[i]
     const c = rows.length > 1 ? rows[rows.length - 1][i] : null
-    if (gl.upDown && over && o != null && c != null && o !== c) {
-      const w = step / (1 + gl.upDown.gapWidth / 100)
-      const look = c > o ? gl.upDown.up : gl.upDown.down
-      const y0 = scale(Math.max(o, c))
-      surface.rect({ x: x - w / 2, y: y0, w, h: scale(Math.min(o, c)) - y0 }, { fill: look.fill ?? undefined, stroke: look.stroke ?? undefined })
-    }
+    scoped(surface, { role: 'group-line', category: i }, () => {
+      if (gl.hiLow && !over && vs.length > 1) surface.line({ x, y: scale(Math.max(...vs)) }, { x, y: scale(Math.min(...vs)) }, gl.hiLow)
+      if (gl.upDown && over && o != null && c != null && o !== c) {
+        const w = step / (1 + gl.upDown.gapWidth / 100)
+        const look = c > o ? gl.upDown.up : gl.upDown.down
+        const y0 = scale(Math.max(o, c))
+        surface.rect({ x: x - w / 2, y: y0, w, h: scale(Math.min(o, c)) - y0 }, { fill: look.fill ?? undefined, stroke: look.stroke ?? undefined })
+      }
+    })
   })
 }
 
@@ -1148,7 +1171,10 @@ function drawColAreaPlot(
     const upper = stacked[si]
       .map((v, i) => (v == null || (filled && !filled[i]) ? null : ({ x: anchors[i], y: scale(v) } as Pt)))
       .filter((p): p is Pt => p != null)
+    const xs = stacked[si].flatMap((v, i): [number, number][] => (v == null || (filled && !filled[i]) ? [] : [[i, anchors[i]]]))
     drawArea(surface, {
+      series: si,
+      xs,
       plot,
       upper,
       lower: stackedMode ? prev : baseY,
@@ -1217,13 +1243,15 @@ function drawSerLines(surface: Surface, rects: readonly BarRect[], dir: 'col' | 
   for (const a of rects) {
     const b = at.get(`${a.series}:${a.category + 1}`)
     if (!b) continue
-    if (dir === 'col') {
-      const fwd = b.x > a.x
-      surface.line({ x: fwd ? a.x + a.w : a.x, y: end(a) }, { x: fwd ? b.x : b.x + b.w, y: end(b) }, stroke)
-    } else {
-      const fwd = b.y > a.y
-      surface.line({ x: end(a), y: fwd ? a.y + a.h : a.y }, { x: end(b), y: fwd ? b.y : b.y + b.h }, stroke)
-    }
+    scoped(surface, { role: 'series-extra', series: a.series }, () => {
+      if (dir === 'col') {
+        const fwd = b.x > a.x
+        surface.line({ x: fwd ? a.x + a.w : a.x, y: end(a) }, { x: fwd ? b.x : b.x + b.w, y: end(b) }, stroke)
+      } else {
+        const fwd = b.y > a.y
+        surface.line({ x: end(a), y: fwd ? a.y + a.h : a.y }, { x: end(b), y: fwd ? b.y : b.y + b.h }, stroke)
+      }
+    })
   }
 }
 
@@ -1336,8 +1364,10 @@ function paintHBars(
         const r = rects.find((q) => q.series === si && q.category === i)
         return v == null ? null : r ? { x: valScale(v), y: r.y + r.h / 2 } : { x: valScale(v), y: anchors[i] }
       }
-      drawErrorBars(surface, ts, px, (e) => errStroke(e, model.theme), at)
-      drawTrendlines(surface, plot, labelBounds ?? plot, ts, px, (t) => trendStroke(t, model.theme), trendFont(model.theme), measure, true)
+      scoped(surface, { role: 'series-extra', series: si }, () => {
+        drawErrorBars(surface, ts, px, (e) => errStroke(e, model.theme), at)
+        drawTrendlines(surface, plot, labelBounds ?? plot, ts, px, (t) => trendStroke(t, model.theme), trendFont(model.theme), measure, true)
+      })
     })
   })
   surface.layer('value-axis', () => drawValueAxisH(surface, value, plot, valScale, vah))
@@ -1383,6 +1413,7 @@ function paintRadar(model: ChartModel, surface: Surface, plot: Box, measure: Mea
         fill: filled ? (s.noFill ? null : s.fill) : null,
         line: s.line,
         marker: s.marker ? resolveMarker(s, si, model.theme) : undefined,
+        series: si,
       })),
       r.style,
     ),

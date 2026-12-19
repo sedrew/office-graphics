@@ -20,6 +20,7 @@ import { resolveChart } from './resolve.js'
 import { SvgSurface } from './surface/svg.js'
 import { paintChart } from './paint/chart.js'
 import { mockMeasure, type MeasureText } from './measure/text.js'
+import type { AnimGroup } from './surface/svg.js'
 
 export type { ChartSpec } from './spec.js'
 export * from './spec.js'
@@ -48,8 +49,9 @@ export { drawLine, drawMarker, type MarkerStyle } from './paint/marks/line.js'
 export { drawArea } from './paint/marks/area.js'
 export { drawScatter, type ScatterSeriesDraw } from './paint/marks/scatter.js'
 export { drawRadar } from './paint/marks/radar.js'
-export { SvgSurface } from './surface/svg.js'
-export type { Surface } from './surface/types.js'
+export { SvgSurface, type AnimGroup } from './surface/svg.js'
+export type { Surface, AnimScope, AnimRole, AnimHints } from './surface/types.js'
+export { buildSteps, type BuildMode, type BuildStep, type BuildStepsOpts } from './anim-steps.js'
 export { mockMeasure, createRichTextMeasure, createVyazMeasure } from './measure/text.js'
 export type { MeasureText, MeasuredText } from './measure/text.js'
 export * as geometry from '@office-graphics/core/geometry/index.js'
@@ -73,14 +75,25 @@ export interface RenderOpts {
    * pixels; off by default with no overhead.
    */
   debug?: boolean
+  /**
+   * Animation-ready SVG: everything sits in stable `<g data-og-role>` groups —
+   * `background` parts, `series` containers holding `point` / `series-line` /
+   * `series-area` / `series-extra` groups (`data-series`, `data-category`) —
+   * with geometry hints (`data-og-bbox`, `-base`, `-grow`, `-length(s)`,
+   * `-xs`, `-center`, `-angles`, `-radius`), and `groups` returned as data.
+   * The paint order is unchanged: unwrapping the `data-og` groups gives the
+   * plain SVG byte for byte. Off by default with no output / CPU change.
+   * See `buildSteps` for the reveal order.
+   */
+  animatable?: boolean
 }
 
 export function renderChartSVG(
   spec: ChartSpec,
   opts: RenderOpts,
-): { svg: string; width: number; height: number; layout?: import('./debug.js').LayoutDump } {
+): { svg: string; width: number; height: number; layout?: import('./debug.js').LayoutDump; groups?: AnimGroup[] } {
   const model = resolveChart(spec, opts.theme, { width: opts.width, height: opts.height })
-  const surface = new SvgSurface(opts.width, opts.height, opts.debug === true)
+  const surface = new SvgSurface(opts.width, opts.height, opts.debug === true, opts.animatable === true)
   const dump: import('./debug.js').LayoutDump | undefined = opts.debug
     ? { chart: { w: opts.width, h: opts.height } }
     : undefined
@@ -90,7 +103,9 @@ export function renderChartSVG(
     height: opts.height,
     dump,
   })
-  return { svg: surface.toString(), width: opts.width, height: opts.height, layout: dump }
+  const svg = surface.toString()
+  if (opts.animatable) return { svg, width: opts.width, height: opts.height, layout: dump, groups: surface.groups }
+  return { svg, width: opts.width, height: opts.height, layout: dump }
 }
 
 /**

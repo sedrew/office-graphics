@@ -26,6 +26,7 @@ import type { ChartModel } from '../../resolve.js'
 import { shift } from '../../theme.js'
 import { LABEL_GAP, drawValueLabels, drawWalls, drawWallsH, farSideX, paintWalls, polygon } from './cube3d.js'
 import { drawSolid, taper, type BarShape } from './solid3d.js'
+import { point } from '../anim.js'
 
 const SHADE = { front: 1, top: 0.76, side: 0.64 }
 
@@ -127,10 +128,10 @@ export function drawBar3D(model: ChartModel, surface: Surface, plot: Box, measur
     }
 
   surface.layer('marks', () => {
-    for (const { r, x0, x1, y0, y1, z0, z1 } of boxes) {
+    for (const { r, x0, x1, y0, y1, z0, z1 } of boxes) point(surface, r.series, r.category, () => {
       const s = rp.series[r.series]
       const pf = s.pointFills?.[r.category]
-      if (pf === null || s.noFill) continue
+      if (pf === null || s.noFill) return
       const paint: Paint = pf ?? s.fill
       const color = paintColor(paint)
       const shape: BarShape = s.shape ?? t.shape
@@ -151,13 +152,13 @@ export function drawBar3D(model: ChartModel, surface: Surface, plot: Box, measur
           shape.startsWith('cylinder') || shape.startsWith('cone'),
           color,
         )
-        continue
+        return
       }
       for (const f of boxFaces(x0, x1, y0, y1, z0, z1)) {
         if (!proj.facing(f.centre, f.normal)) continue
         surface.path(poly(f.pts), { fill: { kind: 'solid', color: shift(color, -(1 - SHADE[f.kind])) } })
       }
-    }
+    })
   })
 
   if (horiz) {

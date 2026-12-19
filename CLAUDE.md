@@ -38,6 +38,10 @@ and `file:` usage: `CONTRIBUTING.md`; publishing is `.github/workflows/release.y
   lines / scatter, areas, radar and per-point pie labels: `c:dLbl` overrides,
   `a:fld` fields / `strRef` / `c15:tx`, manual offsets + leader lines,
   `c15:layout` size, `c15:spPr` shapes (callout tails) — measured on PowerPoint.
+  `animatable: true` wraps every mark in stable `<g data-og-role>` groups
+  (`Surface.scope`, `paint/anim.ts`; DECISIONS 029) and `buildSteps(spec,
+  mode)` gives PowerPoint's chart-build order; without it the output is byte
+  for byte the plain one (`tests/anim/`).
 - `shapes` — MS Office auto-shape geometry → SVG. `ShapeSpec` (preset +
   PowerPoint-style `adj` fractions + fill/stroke/effects) → `core/shape` →
   `PathCmd[]` → SVG, plus friendly builders (`roundedRect`, `squircle`,
