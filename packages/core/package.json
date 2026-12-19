@@ -1,6 +1,6 @@
 {
   "name": "@office-graphics/core",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Framework-agnostic geometry for Office graphics: DrawingML preset shapes (all 187), path math, colour transforms, effects and chart layout math. Zero dependencies, renders nothing.",
   "keywords": [
     "drawingml",
@@ -62,6 +62,7 @@
   },
   "scripts": {
     "build": "rm -rf dist && tsc -p tsconfig.json",
+    "prepublishOnly": "node ../../scripts/pack-manifest.mjs guard",
     "prepack": "bun run build && node ../../scripts/pack-manifest.mjs swap",
     "postpack": "node ../../scripts/pack-manifest.mjs restore"
   }

@@ -1,5 +1,16 @@
 # Changelog — @office-graphics/charts
 
+## 0.1.2 — 2026-12-19
+
+Use this version: same contents as 0.1.1, published with correct registry
+metadata. 0.1.1 is deprecated — it was published from the package directory
+with npm, so its registry metadata pointed at `src/` and depended on
+`@office-graphics/core@workspace:^`, which npm and bun cannot install (the
+tarball itself was correct).
+
+- Packages refuse `npm publish` from their directory (`prepublishOnly`
+  guard); releases publish the packed tarball.
+
 ## 0.1.1 — 2026-12-19
 
 First release published to npm. The package contents are those of 0.1.0
