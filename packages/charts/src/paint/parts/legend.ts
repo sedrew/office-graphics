@@ -13,6 +13,7 @@ import type { Surface, TextLayout, TextRunLike } from '../../surface/types.js'
 import { DEFAULTS } from '../../spec.js'
 import type { MarkerSymbol } from '../../markers.js'
 import { drawMarker } from '../marks/line.js'
+import { extraLine } from '../../font-metrics.js'
 
 export interface LegendEntryModel {
   label: string
@@ -76,7 +77,8 @@ export function layoutLegend(
 ): LegendLayout {
   const fs = own?.fontSize ?? theme.fontSize ?? DEFAULTS.legendFontSize
   const font = { fontFamily: theme.fontFamily, color: theme.fontColor, ...own, fontSize: fs }
-  const rowH = rowPitch(fs)
+  // a font with lines taller than Unifont's 1 em adds the difference to each row
+  const rowH = rowPitch(fs) + extraLine(fs, font.fontFamily)
   const items = entries.map((e) => {
     const m = measure([{ text: e.label, ...font, ...e.font }])
     // a lone marker (markers-only scatter) keys in a box's room (measured)

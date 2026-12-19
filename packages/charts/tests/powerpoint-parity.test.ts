@@ -3,7 +3,7 @@
  * (pptx → PDF), one `describe` per divergence that was fixed.
  */
 import { describe, test, expect } from 'vitest'
-import { renderChartSVG, type ChartSpec } from '../src/index.js'
+import { renderChartSVG, fontLineHeight, registerFontLineHeight, type ChartSpec } from '../src/index.js'
 
 const layer = (svg: string, name: string): string => {
   const at = svg.indexOf(`<g data-layer="${name}"`)
@@ -164,5 +164,40 @@ describe('automatic markers follow c:idx across the chart (PowerPoint)', () => {
     const spec = { ...cartesian({ type: 'line', grouping: 'standard', marker: true, series: [{ idx: 1, tx: 'L', val: [1, 2, 3] }] }), legend: { position: 'r' } } as ChartSpec
     const leg = layer(run(spec).svg, 'legend')
     expect(leg).toMatch(/<rect [^>]*fill="#ED7D31"/)
+  })
+})
+
+describe('label / title / legend bands follow the font line height (Office: win ascent + descent)', () => {
+  // mockMeasure ignores the family, so only the line-height rule differs
+  const spec = (): ChartSpec =>
+    ({
+      ...cartesian({ type: 'bar', barDir: 'col', grouping: 'clustered', series: [{ tx: 'S', val: [1, 2, 3] }] }),
+      title: { text: 'Title' },
+      legend: { position: 'b' },
+    }) as ChartSpec
+  const lay = (fontFamily: string) =>
+    renderChartSVG(spec(), { width: 480, height: 320, theme: { fontFamily, fontSize: 12 }, debug: true }).layout!
+
+  test('line heights: Unifont 1 em (the measured layout), Calibri 1.2207, Arial 1.1499; unknown → 1', () => {
+    expect(fontLineHeight('Unifont')).toBe(1)
+    expect(fontLineHeight('Calibri')).toBeCloseTo(1.2207, 4)
+    expect(fontLineHeight('"Arial", sans-serif')).toBeCloseTo(1.1499, 4)
+    expect(fontLineHeight('No Such Font')).toBe(1)
+  })
+
+  test('Calibri vs Unifont: the plot starts lower (title band) and ends higher (axis labels + legend row)', () => {
+    const u = lay('Unifont')
+    const c = lay('Calibri')
+    const extra = (fs: number) => (fontLineHeight('Calibri') - 1) * fs
+    // the chart title is 18 pt by default, in the theme family
+    expect(c.plotArea!.y - u.plotArea!.y).toBeCloseTo(extra(18), 1)
+    // bottom: the category labels' band (12 pt) and the legend row (12 pt) each grow
+    const bottom = (l: typeof u) => l.plotArea!.y + l.plotArea!.h
+    expect(bottom(u) - bottom(c)).toBeCloseTo(extra(12) * 2, 1)
+  })
+
+  test('registerFontLineHeight teaches a family', () => {
+    registerFontLineHeight('Synthetic Sans', 1.3)
+    expect(fontLineHeight('synthetic sans')).toBe(1.3)
   })
 })

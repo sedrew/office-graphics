@@ -25,6 +25,7 @@ export type { ChartSpec } from './spec.js'
 export * from './spec.js'
 export type { ChartTheme } from './theme.js'
 export { DEFAULT_THEME, seriesColor, resolveColor } from './theme.js'
+export { fontLineHeight, registerFontLineHeight } from './font-metrics.js'
 export {
   resolveChart,
   type ChartModel,

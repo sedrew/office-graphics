@@ -16,6 +16,7 @@ import type { Surface, TextRunLike } from '../../surface/types.js'
 import { DEFAULTS } from '../../spec.js'
 import type { ResolvedCategoryAxis, ResolvedValueAxis } from '../../resolve-axes.js'
 import { rotatedExtent, rotatedOrigin } from './rotated.js'
+import { extraLine } from '../../font-metrics.js'
 
 const TICK = 4
 /** Minor tick length (measured 0.64 × the major tick). */
@@ -35,11 +36,16 @@ const LABEL_LINE = 19 / 24
 const labelPad = (fs: number) => LABEL_LINE * fs - 4.5
 const TITLED_PAD = 6
 
-/** Thickness of a title band (chart title, axis title) for a font size, pt. */
-export function titleBand(fontSize: number): number {
-  return 1.3 * fontSize + 3
+/**
+ * Thickness of a title band (chart title, axis title) for a font size, pt:
+ * 1.3·fs + 3 measured with Unifont (1 em lines); a taller font adds its extra
+ * line height (`font-metrics.ts`).
+ */
+export function titleBand(fontSize: number, fontFamily?: string): number {
+  return 1.3 * fontSize + 3 + extraLine(fontSize, fontFamily)
 }
 const runSize = (runs: readonly TextRunLike[], fallback: number) => runs[0]?.fontSize ?? fallback
+const runBand = (runs: readonly TextRunLike[], fallback: number) => titleBand(runSize(runs, fallback), runs[0]?.fontFamily)
 
 function axisFont(theme: ChartTheme): Omit<TextRunLike, 'text'> {
   return { fontFamily: theme.fontFamily, fontSize: (theme.fontSize ?? DEFAULTS.axisFontSize), color: theme.fontColor }
@@ -108,14 +114,14 @@ export function layoutValueAxis(
   let unitBand = 0
   if (axis.dispUnit?.label) {
     unitM = measure(axis.dispUnit.label.runs)
-    unitBand = titleBand(runSize(axis.dispUnit.label.runs, DEFAULTS.axisTitleFontSize))
+    unitBand = runBand(axis.dispUnit.label.runs, DEFAULTS.axisTitleFontSize)
     gutter += TITLED_PAD + unitBand
   }
   let titleM: MeasuredText | null = null
   let band = 0
   if (axis.title) {
     titleM = measure(axis.title.runs)
-    band = titleBand(runSize(axis.title.runs, DEFAULTS.axisTitleFontSize))
+    band = runBand(axis.title.runs, DEFAULTS.axisTitleFontSize)
     gutter += (unitM ? 0 : TITLED_PAD) + band
   }
   return { gutter, labelGutter, labels, titleM, titleBand: band, unitM, unitBand }
@@ -234,13 +240,13 @@ export function layoutValueAxisH(
   const fs = font.fontSize ?? DEFAULTS.axisFontSize
   const rot = axis.labelRotation
   // a rotated label is as tall as its rotated box
-  const extent = rot ? Math.max(0, ...labels.map((m) => rotatedExtent(m.w, m.h, rot).h)) : LABEL_LINE * fs
+  const extent = rot ? Math.max(0, ...labels.map((m) => rotatedExtent(m.w, m.h, rot).h)) : LABEL_LINE * fs + extraLine(fs, font.fontFamily)
   let gutter = labels.length ? Math.max(0, extent + labelPad(fs)) : 0
   let titleM: MeasuredText | null = null
   let band = 0
   if (axis.title) {
     titleM = measure(axis.title.runs)
-    band = titleBand(runSize(axis.title.runs, DEFAULTS.axisTitleFontSize))
+    band = runBand(axis.title.runs, DEFAULTS.axisTitleFontSize)
     gutter += TITLED_PAD + band
   }
   return { gutter, labels, titleM, titleBand: band }
@@ -333,7 +339,7 @@ export function layoutCategoryAxis(
   const lineH = wrap ? measure([{ text: 'X', ...font }]).h : 0
   const extent = rot
     ? Math.max(0, ...labels.map((m) => rotatedExtent(m.w, m.h, rot).h))
-    : LABEL_LINE * fs + (wrap ? Math.max(0, ...labels.map((m) => m.h - lineH)) : 0)
+    : LABEL_LINE * fs + extraLine(fs, font.fontFamily) + (wrap ? Math.max(0, ...labels.map((m) => m.h - lineH)) : 0)
   const levels = axis.labelPos === 'none' ? [] : axis.levels
   const levelLabels = levels.map((lvl) => lvl.map((g) => measure([{ text: g.label, ...font }])))
   const labelGutter = labels.length
@@ -344,7 +350,7 @@ export function layoutCategoryAxis(
   let band = 0
   if (axis.title) {
     titleM = measure(axis.title.runs)
-    band = titleBand(runSize(axis.title.runs, DEFAULTS.axisTitleFontSize))
+    band = runBand(axis.title.runs, DEFAULTS.axisTitleFontSize)
     gutter += TITLED_PAD + band
   }
   return { gutter, labelGutter, labels, levelLabels, titleM, titleBand: band }
@@ -489,7 +495,7 @@ export function layoutCategoryAxisV(
   let band = 0
   if (axis.title) {
     titleM = measure(axis.title.runs)
-    band = titleBand(runSize(axis.title.runs, DEFAULTS.axisTitleFontSize))
+    band = runBand(axis.title.runs, DEFAULTS.axisTitleFontSize)
     gutter += TITLED_PAD + band
   }
   return { gutter, labelGutter, labels, titleM, titleBand: band }
