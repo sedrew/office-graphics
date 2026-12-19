@@ -374,3 +374,28 @@ describe('exploded pie (PowerPoint: the pie keeps its size, the slice moves expl
     expect(blown).toBeCloseTo(plain / 1.08, 2)
   })
 })
+
+describe('category labels keep the tick room with no tick marks (PowerPoint)', () => {
+  const hbar = (majorTickMark: 'out' | 'none') =>
+    ({
+      categories: ['Alpha', 'Beta', 'Gamma'],
+      plotArea: {
+        plots: [{ type: 'bar', barDir: 'bar', grouping: 'clustered', axIds: [0, 1], series: [{ tx: 'S', val: [0.8, 0.5, 0.1] }] }],
+        axes: [
+          { id: 0, kind: 'cat', axPos: 'l', crossAx: 1, majorTickMark, spPr: { line: 'none' } },
+          { id: 1, kind: 'val', axPos: 'b', crossAx: 0, delete: true },
+        ],
+      },
+    }) as ChartSpec
+  /** x of each category label (its text group's translate). */
+  const labelXs = (svg: string) =>
+    [...layer(svg, 'category-axis').matchAll(/<g transform="translate\(([\d.]+) /g)].map((m) => Number(m[1]))
+
+  test('horizontal bars: labels sit as far from the axis without ticks as with out ticks', () => {
+    const out = run(hbar('out'))
+    const none = run(hbar('none'))
+    expect(none.layout!.plotArea!.x).toBeCloseTo(out.layout!.plotArea!.x, 3)
+    expect(labelXs(none.svg)).toEqual(labelXs(out.svg))
+    expect(labelXs(none.svg).length).toBe(3)
+  })
+})

@@ -356,9 +356,18 @@ export function layoutCategoryAxis(
   return { gutter, labelGutter, labels, levelLabels, titleM, titleBand: band }
 }
 
+/**
+ * Category tick labels ↔ axis: the room of an out tick plus the label gap —
+ * kept with no tick marks at all (PowerPoint: a bar chart's category axis
+ * with no line and no ticks holds its labels ~4 pt further out than we did).
+ */
+function categoryLabelGap(axis: ResolvedCategoryAxis): number {
+  return TICK + LABEL_GAP * axis.labelOffset
+}
+
 /** Top of the category tick labels under a plot. */
 function categoryLabelTop(axis: ResolvedCategoryAxis, plot: Box): number {
-  return plot.y + plot.h + (hasOut(axis.majorTickMark) ? TICK : 0) + LABEL_GAP * axis.labelOffset
+  return plot.y + plot.h + categoryLabelGap(axis)
 }
 
 /**
@@ -437,7 +446,7 @@ export function drawCategoryAxis(
     })
   }
 
-  const gap = (hasOut(axis.majorTickMark) ? TICK : 0) + LABEL_GAP * axis.labelOffset
+  const gap = categoryLabelGap(axis)
   const down = at.labelDir > 0
   const rot = axis.labelRotation
   for (const i of axis.labelAt) {
@@ -534,7 +543,7 @@ export function drawCategoryAxisV(
   // labels: at the left edge (`low`, or a line on it), the right edge (`high`), else next to the line
   const edge = axis.labelPos === 'low' ? plot.x : axis.labelPos === 'high' ? plot.x + plot.w : lineX
   const dir: 1 | -1 = axis.labelPos === 'low' ? -1 : axis.labelPos === 'high' ? 1 : out
-  const inner = edge + dir * ((hasOut(axis.majorTickMark) ? TICK : 0) + LABEL_GAP * axis.labelOffset)
+  const inner = edge + dir * categoryLabelGap(axis)
   for (const i of axis.labelAt) {
     const m = layout.labels[i]
     if (!m) continue
