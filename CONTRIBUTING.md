@@ -20,7 +20,7 @@ and nothing needs to be built for tests, the docs site or scripts. The
 build `dist/`, then `scripts/pack-manifest.mjs swap`, which
 
 - hoists `publishConfig.{exports,main,module,types}` to the top level,
-- rewrites `workspace:^` to the real version (`^0.1.0`),
+- rewrites `workspace:^` to the real version (`^0.1.1`),
 - keeps the source manifest in `.package.json.pack-backup`;
 
 `postpack` puts the source manifest back. Both bun and npm re-read the
@@ -57,7 +57,7 @@ packages; it reads `src/` and needs no build of office-graphics:
   office-graphics.
 - tsc type-checks the packages' `.ts` source (it is not a `.d.ts`), so the
   consumer's compiler options must accept it (`strict` is fine).
-- Switching to npm later: replace the `file:` ranges with `^0.1.0` and drop
+- Switching to npm later: replace the `file:` ranges with `^0.1.1` and drop
   the `overrides`.
 
 ## Tests
@@ -104,8 +104,8 @@ shapes, skipping a version that is already on the registry.
    `office-graphics`, workflow `release.yml`, environment `npm`.
    npm offers this only for a package that already exists, so the very first
    release needs a bootstrap: either add a granular automation token as the
-   repository secret `NPM_TOKEN` (publish rights on the scope) for the `v0.1.0`
-   run and delete it once trusted publishing is configured, or publish 0.1.0
+   repository secret `NPM_TOKEN` (publish rights on the scope) for the first
+   release run and delete it once trusted publishing is configured, or publish the first version
    by hand (`npm login`, then the *Pack* and *Publish* steps of the workflow
    locally — without `--provenance`, which needs CI).
 3. Optionally protect the GitHub environment `npm` (required reviewers).

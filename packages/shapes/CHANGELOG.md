@@ -1,8 +1,14 @@
 # Changelog — @office-graphics/shapes
 
-## 0.1.0 — unreleased
+## 0.1.1 — 2026-12-19
 
-First public release.
+First release published to npm. The package contents are those of 0.1.0
+below: 0.1.0 was tagged but never published, because its release run failed
+in CI (a charts golden test depended on a font installed only locally).
+
+## 0.1.0 — tagged, not published
+
+First public release (see 0.1.1).
 
 - `renderShapeSVG(spec)` — `ShapeSpec` (any of the 187 presets + aliases,
   adjust values, rotation / flips, custom geometry) → self-contained SVG.

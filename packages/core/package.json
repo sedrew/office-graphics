@@ -1,6 +1,6 @@
 {
   "name": "@office-graphics/core",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Framework-agnostic geometry for Office graphics: DrawingML preset shapes (all 187), path math, colour transforms, effects and chart layout math. Zero dependencies, renders nothing.",
   "keywords": [
     "drawingml",
