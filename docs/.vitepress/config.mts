@@ -1,4 +1,5 @@
 import { defineConfig } from 'vitepress'
+import { sourceResolve } from '../../source-conditions'
 
 // GitHub Pages project site is served from https://<user>.github.io/<repo>/ —
 // set `base` to "/<repo>/". Change this if the repository is renamed or if you
@@ -25,8 +26,13 @@ export default defineConfig({
   },
 
   vite: {
-    // `@office-graphics/{shapes,charts,core}` are workspace packages shipped as TS
-    // source — Vite transpiles them on the fly, no separate build step needed.
-    ssr: { noExternal: ['@office-graphics/shapes', '@office-graphics/charts', '@office-graphics/core'] },
+    // The workspace packages resolve to their TS source through the
+    // `@office-graphics/source` condition — Vite transpiles them on the fly,
+    // no separate build step needed.
+    resolve: sourceResolve.resolve,
+    ssr: {
+      ...sourceResolve.ssr,
+      noExternal: ['@office-graphics/shapes', '@office-graphics/charts', '@office-graphics/core'],
+    },
   },
 })

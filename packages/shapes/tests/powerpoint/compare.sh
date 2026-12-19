@@ -11,7 +11,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 OUT="$HERE/../.out/compare"
 # PowerPoint is sandboxed: it reads and writes reliably only inside its container
 DATA="$HOME/Library/Containers/com.microsoft.Powerpoint/Data"
-bun "$HERE/compare.ts" build
+bun --conditions=@office-graphics/source "$HERE/compare.ts" build
 python3 "$HERE/compare.py" deck "$OUT"
 cp "$OUT/compare.pptx" "$DATA/og-compare.pptx"
 rm -f "$DATA/og-compare.pdf"
@@ -37,5 +37,5 @@ mv "$DATA/og-compare.pdf" "$OUT/pptx.pdf"
 rm -f "$DATA/og-compare.pptx"
 rm -rf "$OUT/pages" && mkdir -p "$OUT/pages"
 pdftoppm -r 144 -png "$OUT/pptx.pdf" "$OUT/pages/p"
-bun "$HERE/compare.ts" score
+bun --conditions=@office-graphics/source "$HERE/compare.ts" score
 python3 "$HERE/compare.py" pdf "$OUT"

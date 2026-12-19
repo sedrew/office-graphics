@@ -1,11 +1,64 @@
 {
   "name": "@office-graphics/core",
   "version": "0.1.0",
-  "private": true,
+  "description": "Framework-agnostic geometry for Office graphics: DrawingML preset shapes (all 187), path math, colour transforms, effects and chart layout math. Zero dependencies, renders nothing.",
+  "keywords": [
+    "drawingml",
+    "ooxml",
+    "office",
+    "powerpoint",
+    "preset-shapes",
+    "geometry",
+    "svg-path",
+    "bezier",
+    "color",
+    "chart-layout"
+  ],
+  "license": "Apache-2.0",
+  "author": "sedrew",
+  "homepage": "https://github.com/sedrew/office-graphics/tree/main/packages/core#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sedrew/office-graphics.git",
+    "directory": "packages/core"
+  },
+  "bugs": {
+    "url": "https://github.com/sedrew/office-graphics/issues"
+  },
   "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
   "exports": {
-    ".": "./src/index.ts",
-    "./*.js": "./src/*.ts",
-    "./*": "./src/*"
+    ".": {
+      "@office-graphics/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json",
+    "./*.js": {
+      "@office-graphics/source": "./src/*.ts",
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
+    "./*": {
+      "@office-graphics/source": "./src/*",
+      "default": "./dist/*"
+    }
+  },
+  "files": [
+    "dist",
+    "CHANGELOG.md"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "prepack": "bun run build"
   }
 }

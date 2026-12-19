@@ -1,15 +1,67 @@
 {
   "name": "@office-graphics/charts",
   "version": "0.1.0",
-  "private": true,
+  "description": "DrawingML-style charts (ChartSpec, a mirror of the OOXML chart part) rendered to self-contained SVG, or laid out as plain data — with visual parity to PowerPoint.",
+  "keywords": [
+    "drawingml",
+    "ooxml",
+    "office",
+    "powerpoint",
+    "chart",
+    "charts",
+    "svg",
+    "pptx",
+    "data-visualization"
+  ],
+  "license": "Apache-2.0",
+  "author": "sedrew",
+  "homepage": "https://github.com/sedrew/office-graphics/tree/main/packages/charts#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sedrew/office-graphics.git",
+    "directory": "packages/charts"
+  },
+  "bugs": {
+    "url": "https://github.com/sedrew/office-graphics/issues"
+  },
   "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
   "exports": {
-    ".": "./src/index.ts",
-    "./*.js": "./src/*.ts",
-    "./*": "./src/*"
+    ".": {
+      "@office-graphics/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json",
+    "./*.js": {
+      "@office-graphics/source": "./src/*.ts",
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
+    "./*": {
+      "@office-graphics/source": "./src/*",
+      "default": "./dist/*"
+    }
+  },
+  "files": [
+    "dist",
+    "CHANGELOG.md"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "prepack": "bun run build"
   },
   "dependencies": {
-    "@office-graphics/core": "workspace:*"
+    "@office-graphics/core": "workspace:^"
   },
   "peerDependencies": {
     "@vyaz/core": ">=0.7.0"

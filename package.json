@@ -8,7 +8,7 @@
     "docs"
   ],
   "scripts": {
-    "build": "tsc -p packages/core && tsc -p packages/charts && tsc -p packages/shapes && tsc -p packages/parity-analyze",
+    "build": "bun run --filter @office-graphics/core build && bun run --filter @office-graphics/charts build && bun run --filter @office-graphics/shapes build",
     "typecheck": "tsc --noEmit -p packages/core && tsc --noEmit -p packages/charts && tsc --noEmit -p packages/shapes && tsc --noEmit -p packages/parity-analyze",
     "test": "bun run test:core && bun run test:charts && bun run test:shapes",
     "test:core": "vitest run --config packages/core/vitest.config.ts",
@@ -28,7 +28,7 @@
     "analyze:parity": "tsx packages/parity-analyze/src/cli.ts",
     "mcp:parity": "tsx packages/parity-analyze/src/server.ts",
     "test:parity": "vitest run --config packages/parity-analyze/vitest.config.ts",
-    "gen:shapes:css": "bun packages/shapes/examples/gen-css-all.ts",
+    "gen:shapes:css": "bun --conditions=@office-graphics/source packages/shapes/examples/gen-css-all.ts",
     "docs:dev": "bun --filter docs dev",
     "docs:build": "bun --filter docs build",
     "docs:preview": "bun --filter docs preview"
