@@ -72,6 +72,9 @@ export interface PresetDef {
   paths: DefPath[]
 }
 
+/** The part of a definition its adjust handles need: adjust values, guides, handles. */
+export type PresetHandleSource = Pick<PresetDef, 'name' | 'av' | 'gd' | 'ah'>
+
 export interface EvaluatedPath {
   fill: DefPathFill
   stroke: boolean

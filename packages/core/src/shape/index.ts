@@ -69,6 +69,12 @@ export {
   type GuideEnv,
 } from './guides.js'
 export {
+  presetHandles,
+  type PresetHandle,
+  type PresetHandleAxis,
+  type PresetHandleOpts,
+} from './handles.js'
+export {
   evalPresetDef,
   presetDefDefaults,
   type PresetDef,
@@ -79,6 +85,7 @@ export {
   type EvaluatedPreset,
   type EvaluatedPath,
   type EvaluatedHandle,
+  type PresetHandleSource,
 } from './preset-def.js'
 export {
   PRESET_DASHES,
