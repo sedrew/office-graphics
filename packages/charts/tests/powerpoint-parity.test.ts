@@ -201,3 +201,87 @@ describe('label / title / legend bands follow the font line height (Office: win 
     expect(fontLineHeight('synthetic sans')).toBe(1.3)
   })
 })
+
+describe('legend keys (PowerPoint: sharp squares in the series paint; lines with their marker; bubbles round)', () => {
+  const legendOf = (s: ChartSpec) => layer(run({ ...s, legend: { position: 'r' } } as ChartSpec).svg, 'legend')
+  const swatches = (leg: string) => [...leg.matchAll(/<(rect|circle|line|polygon|path) ([^>]*?)\/?>/g)].map((m) => ({ tag: m[1], a: m[2] }))
+
+  test('bar: a square with no rounded corners, in the series fill', () => {
+    const k = swatches(legendOf(cartesian({ type: 'bar', barDir: 'col', grouping: 'clustered', series: [{ tx: 'S', val: [1, 2, 3] }] })))
+    const rect = k.find((x) => x.tag === 'rect')!
+    expect(rect).toBeDefined()
+    expect(attr(rect.a, 'rx')).toBeUndefined()
+    expect(attr(rect.a, 'width')).toBe(attr(rect.a, 'height'))
+    expect(attr(rect.a, 'fill')).toBe('#4472C4')
+  })
+
+  test('a gradient series keys its gradient, an outlined one its outline', () => {
+    const k = swatches(
+      legendOf(
+        cartesian({
+          type: 'bar',
+          barDir: 'col',
+          grouping: 'clustered',
+          series: [
+            {
+              tx: 'S',
+              val: [1, 2, 3],
+              spPr: {
+                fill: { color: '#FF0000', gradient: { angle: 90, stops: [{ offset: 0, color: '#FF0000' }, { offset: 1, color: '#0000FF' }] } },
+                line: { color: '#000000', width: 1 },
+              },
+            },
+          ],
+        }),
+      ),
+    )
+    const rect = k.find((x) => x.tag === 'rect')!
+    expect(attr(rect.a, 'fill')).toMatch(/^url\(#/)
+    expect(attr(rect.a, 'stroke')).toBe('#000000')
+  })
+
+  test('pie: one square per slice, in the slice colour', () => {
+    const spec = {
+      categories: ['a', 'b', 'c'],
+      plotArea: { plots: [{ type: 'pie', varyColors: true, series: [{ tx: 'S', val: [1, 2, 3] }] }] },
+    } as ChartSpec
+    const rects = swatches(legendOf(spec)).filter((x) => x.tag === 'rect')
+    expect(rects.map((r) => attr(r.a, 'fill'))).toEqual(['#4472C4', '#ED7D31', '#A5A5A5'])
+    for (const r of rects) expect(attr(r.a, 'rx')).toBeUndefined()
+  })
+
+  test('combo: a line series with markers keys its line AND its marker; the bar series a square', () => {
+    const spec = {
+      categories: ['a', 'b'],
+      plotArea: {
+        plots: [
+          { type: 'bar', barDir: 'col', grouping: 'clustered', axIds: [0, 1], series: [{ tx: 'B', val: [1, 2] }] },
+          { type: 'line', grouping: 'standard', marker: true, axIds: [0, 1], series: [{ tx: 'L', val: [1, 3] }] },
+        ],
+        axes: [
+          { id: 0, kind: 'cat', axPos: 'b', crossAx: 1 },
+          { id: 1, kind: 'val', axPos: 'l', crossAx: 0 },
+        ],
+      },
+    } as ChartSpec
+    const k = swatches(legendOf(spec))
+    expect(k.filter((x) => x.tag === 'rect').map((x) => attr(x.a, 'fill'))).toEqual(['#4472C4', '#ED7D31'])
+    expect(k.some((x) => x.tag === 'line' && attr(x.a, 'stroke') === '#ED7D31')).toBe(true)
+  })
+
+  test('bubble: a circle in the series paint', () => {
+    const spec = {
+      plotArea: {
+        plots: [{ type: 'scatter', axIds: [0, 1], series: [{ tx: 'S', x: [1, 2], y: [1, 2], size: [1, 2], spPr: { fill: { color: '#FF0000', alpha: 0.5 } } }] }],
+        axes: [
+          { id: 0, kind: 'val', axPos: 'b', crossAx: 1 },
+          { id: 1, kind: 'val', axPos: 'l', crossAx: 0 },
+        ],
+      },
+    } as ChartSpec
+    const c = swatches(legendOf(spec)).filter((x) => x.tag === 'circle')
+    expect(c).toHaveLength(1)
+    expect(attr(c[0].a, 'fill')).toBe('#FF0000')
+    expect(Number(attr(c[0].a, 'fill-opacity'))).toBeCloseTo(0.5, 3)
+  })
+})

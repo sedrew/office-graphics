@@ -9,7 +9,7 @@
 import type { Box, Pt } from 'core/geometry/types.js'
 import type { MeasureText } from '../../measure/text.js'
 import type { ChartTheme } from '../../theme.js'
-import type { Surface, TextLayout, TextRunLike } from '../../surface/types.js'
+import type { Paint, Stroke, Surface, TextLayout, TextRunLike } from '../../surface/types.js'
 import { DEFAULTS } from '../../spec.js'
 import type { MarkerSymbol } from '../../markers.js'
 import { drawMarker } from '../marks/line.js'
@@ -26,6 +26,12 @@ export interface LegendEntryModel {
   symbol?: { symbol: MarkerSymbol; size: number; fill: string }
   /** A `line` key's width (default 2.25 pt). */
   lineWidth?: number
+  /** A `box` key's fill (gradient kept); `null` = none; absent = solid `color`. */
+  fill?: Paint | null
+  /** A `box` key's outline. */
+  line?: Stroke | null
+  /** A `box` key drawn as a circle (bubble). */
+  round?: boolean
 }
 
 // Legend metrics measured on PowerPoint 16.93 (`tests/layout`), all relative to
@@ -56,6 +62,12 @@ export interface LegendPlacement {
   symbol?: { symbol: MarkerSymbol; size: number; fill: string }
   /** A `line` key's width (default 2.25 pt). */
   lineWidth?: number
+  /** A `box` key's fill (gradient kept); `null` = none; absent = solid `color`. */
+  fill?: Paint | null
+  /** A `box` key's outline. */
+  line?: Stroke | null
+  /** A `box` key drawn as a circle (bubble). */
+  round?: boolean
 }
 
 export interface LegendLayout {
@@ -102,6 +114,9 @@ export function layoutLegend(
       marker: it.marker,
       symbol: it.symbol,
       lineWidth: it.lineWidth,
+      fill: it.fill,
+      line: it.line,
+      round: it.round,
     }
   }
 
@@ -170,10 +185,13 @@ export function drawLegend(
             line: { paint: { kind: 'solid', color: e.symbol.fill }, width: 0.75 },
           })
       } else {
-        surface.rect(e.swatch, { fill: { kind: 'solid', color: e.color }, r: 1 }, {
-          role: 'legend-swatch',
-          entry: i,
-        })
+        // PowerPoint keys a filled series with a sharp square in the series' own
+        // paint — gradient, outline and all (a bubble series: a circle)
+        const fill = e.fill === undefined ? { kind: 'solid' as const, color: e.color } : e.fill
+        const look = { ...(fill ? { fill } : {}), ...(e.line ? { stroke: e.line } : {}) }
+        const meta = { role: 'legend-swatch', entry: i } as const
+        if (e.round) surface.circle({ x: e.swatch.x + e.swatch.w / 2, y: e.swatch.y + e.swatch.h / 2 }, e.swatch.w / 2, look, meta)
+        else surface.rect(e.swatch, look, meta)
       }
       surface.text(e.textLayout, { x: e.textAt.x, y: e.textAt.y }, undefined, {
         role: 'legend-label',
