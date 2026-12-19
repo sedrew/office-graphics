@@ -37,6 +37,12 @@ export interface PieOpts {
   wrap?: number
   /** The chart's size, pt — `manualLayout` / `c15:layout` fractions are of it. */
   chart?: { w: number; h: number }
+  /**
+   * The chart's drawing box. Given, an exploded pie keeps its full size (as
+   * PowerPoint does) and only shrinks as far as needed to keep the pulled-out
+   * slices inside this box; absent, it shrinks by 1 + the widest explosion.
+   */
+  bounds?: Box
 }
 
 export function drawPie(model: ChartModel, surface: Surface, plot: Box, measure: MeasureText, opts: PieOpts = {}): void {
@@ -87,7 +93,7 @@ export function drawPie(model: ChartModel, surface: Surface, plot: Box, measure:
   })
   const showLabels = labelItems.some((x) => x != null)
   const labelFontSize = (labels && dlFont(labels, model.theme).fontSize) ?? DEFAULTS.labelFontSize
-  // widest explosion pulls the ring (and its labels) outward too
+  // the widest explosion pulls the ring (and its labels) outward too
   const maxExplode = pie.explodeByRing.reduce(
     (mx, ring) => Math.max(mx, ...ring, 0),
     0,
@@ -99,7 +105,21 @@ export function drawPie(model: ChartModel, surface: Surface, plot: Box, measure:
   const margin = 0
   const cx = plot.x + plot.w / 2
   const cy = plot.y + plot.h / 2
-  const outerR = (half - margin) / (1 + maxExplode)
+  // PowerPoint does not shrink the pie for an explosion — the slice moves
+  // `explosion × R` out past the square (measured: R ≈ 1.08 × ours at 8 %) —
+  // unless it would leave the chart
+  let outerR = (half - margin) / (1 + maxExplode)
+  if (maxExplode > 0 && opts.bounds) {
+    const b = opts.bounds
+    const reach = explodedReach(rings, pie.holeSize, pie.firstSliceAng, pie.explodeByRing)
+    outerR = Math.min(
+      half - margin,
+      (cx - b.x) / reach.l,
+      (b.x + b.w - cx) / reach.r,
+      (cy - b.y) / reach.t,
+      (b.y + b.h - cy) / reach.b,
+    )
+  }
   if (outerR <= 0) return
   const holeR = pie.holeSize > 0 ? (outerR * pie.holeSize) / 100 : 0
   const bandW = (outerR - holeR) / rings.length
@@ -277,4 +297,47 @@ function drawOuterLabels(
       }
     }
   }
+}
+
+/**
+ * How far an exploded pie / doughnut reaches from its centre in each
+ * direction, in multiples of its radius (≥ 1: the unexploded circle): every
+ * pulled-out slice's own outline — its apex and outer arc, moved out by its
+ * explosion.
+ */
+function explodedReach(
+  rings: { values: (number | null)[] }[],
+  holeSize: number,
+  firstSliceAng: number,
+  explodeByRing: number[][],
+): { l: number; r: number; t: number; b: number } {
+  let l = 1
+  let r = 1
+  let t = 1
+  let b = 1
+  const hole = holeSize > 0 ? holeSize / 100 : 0
+  const band = (1 - hole) / Math.max(1, rings.length)
+  rings.forEach((ring, ri) => {
+    const f = hole + (ri + 1) * band // the ring's outer radius, × R
+    const explode = explodeByRing[ri] ?? []
+    if (!explode.some((e) => e > 0)) return
+    const vals = ring.values.map((v) => (v == null || !Number.isFinite(v) ? 0 : v))
+    for (const sl of pieSlices({ values: vals, cx: 0, cy: 0, outerR: f, startAngle: firstSliceAng, explode })) {
+      const e = explode[sl.index] ?? 0
+      if (!(e > 0)) continue
+      const ox = e * f * Math.sin(sl.midAngle)
+      const oy = -e * f * Math.cos(sl.midAngle)
+      // the arc's ends and every axis extreme (0, 90, 180, 270°) it passes
+      const angles = [sl.startAngle, sl.endAngle]
+      for (let k = Math.ceil(sl.startAngle / (Math.PI / 2)); k * (Math.PI / 2) <= sl.endAngle; k++) angles.push(k * (Math.PI / 2))
+      const pts = [{ x: ox, y: oy }, ...angles.map((a) => ({ x: ox + f * Math.sin(a), y: oy - f * Math.cos(a) }))]
+      for (const p of pts) {
+        r = Math.max(r, p.x)
+        l = Math.max(l, -p.x)
+        b = Math.max(b, p.y)
+        t = Math.max(t, -p.y)
+      }
+    }
+  })
+  return { l, r, t, b }
 }

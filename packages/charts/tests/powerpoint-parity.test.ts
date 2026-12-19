@@ -336,3 +336,41 @@ describe('inEnd label longer than its bar (PowerPoint: from the base, out past t
     expect(ly).toBeLessThan(by) // its top past the column's end
   })
 })
+
+describe('exploded pie (PowerPoint: the pie keeps its size, the slice moves explosion × R out)', () => {
+  const pie = (explosion?: number, layout?: Record<string, number>): ChartSpec =>
+    ({
+      title: { text: 'Share' },
+      legend: { position: 'r' },
+      categories: ['a', 'b', 'c'],
+      plotArea: {
+        ...(layout ? { layout } : {}),
+        plots: [{ type: 'pie', varyColors: true, series: [{ tx: 'S', val: [12, 58, 30], ...(explosion ? { dPt: [{ idx: 2, explosion }] } : {}) }] }],
+      },
+    }) as ChartSpec
+  /** Arc radius + the slices' start points, from the marks layer. */
+  const radius = (svg: string) => Number(/ A([\d.]+) /.exec(layer(svg, 'marks'))![1])
+  const W = 216
+  const H = 118
+
+  test('automatic plot: 8 % explosion leaves the radius as it is (ours used to shrink it by 1.08)', () => {
+    const plain = radius(run(pie(), W, H).svg)
+    const blown = radius(run(pie(8), W, H).svg)
+    expect(blown).toBeCloseTo(plain, 3)
+  })
+
+  test('automatic plot: an explosion that would leave the chart shrinks the pie just enough', () => {
+    const plain = radius(run(pie(), W, H).svg)
+    const blown = radius(run(pie(300), W, H).svg)
+    expect(blown).toBeLessThan(plain)
+    // …but less than the blanket ÷ (1 + explosion)
+    expect(blown).toBeGreaterThan(plain / 4)
+  })
+
+  test('manual plot layout: the pulled-out slice is fitted in (÷ (1 + explosion))', () => {
+    const layout = { x: 0.1, y: 0.2, w: 0.5, h: 0.7 }
+    const plain = radius(run(pie(undefined, layout), W, H).svg)
+    const blown = radius(run(pie(8, layout), W, H).svg)
+    expect(blown).toBeCloseTo(plain / 1.08, 2)
+  })
+})

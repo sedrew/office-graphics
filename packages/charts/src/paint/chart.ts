@@ -411,7 +411,13 @@ export function paintChart(model: ChartModel, surface: Surface, ctxIn: PaintCtx)
         ? drawPie3D(model, surface, plotArea, ctx.measure)
         : model.pie?.ofPie
           ? drawOfPie(model, surface, plotArea, ctx.measure)
-          : drawPie(model, surface, plotArea, ctx.measure, { wrap: labelWrap, chart: chartSize }),
+          : drawPie(model, surface, plotArea, ctx.measure, {
+                wrap: labelWrap,
+                chart: chartSize,
+                // an automatic plot: an exploded pie keeps its size (PowerPoint); a
+                // manual one (`c:plotArea/c:layout`) fits the pulled-out slices in
+                bounds: model.plotAreaLayout ? undefined : labelBounds,
+              }),
     )
   }
 
