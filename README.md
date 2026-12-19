@@ -1,31 +1,82 @@
 # office-graphics
 
-Bun monorepo for Office-style graphics rendered to SVG / path data — and for
-computing their layout without rendering.
+MS Office graphics — DrawingML charts and auto-shapes — rendered to
+self-contained SVG, or laid out as plain data, with visual parity to
+PowerPoint.
+
+| Package | What | npm |
+| --- | --- | --- |
+| [`@office-graphics/core`](packages/core) | framework-agnostic geometry: all 187 DrawingML preset shapes, path math, colour transforms, effects, chart layout math. Zero dependencies, renders nothing. | `npm i @office-graphics/core` |
+| [`@office-graphics/charts`](packages/charts) | DrawingML-style charts (`ChartSpec` mirrors the OOXML chart part) → SVG, or → layout data | `npm i @office-graphics/charts` |
+| [`@office-graphics/shapes`](packages/shapes) | MS Office auto-shapes (presets, fills, lines, effects) → SVG / CSS, and back to DrawingML | `npm i @office-graphics/shapes` |
+
+All three are ESM-only, ship TypeScript declarations and run in the browser,
+Node ≥ 18, Bun and Deno — no DOM, no fonts, no native modules.
+
+Two ways to use them:
+
+1. **Render** — draw copies of Office charts / shapes as SVG for the web, PDF
+   or an image inside a `.pptx`.
+2. **Lay out** — a JS/TS engine that writes `.pptx` depends on `core` (or on
+   `charts`' `computeChartLayout`) to *compute* where the plot area, axis
+   ticks, legend and shape outlines land, without SVG.
+
+## Quick start
+
+```ts
+import { renderChartSVG, type ChartSpec } from '@office-graphics/charts'
+import { renderShapeSVG, roundedRect } from '@office-graphics/shapes'
+
+const chart: ChartSpec = {
+  title: { text: 'Quarterly revenue' },
+  categories: ['Q1', 'Q2', 'Q3', 'Q4'],
+  plotArea: {
+    plots: [{ type: 'bar', barDir: 'col', grouping: 'clustered', series: [{ tx: 'Plan', val: [10, 20, 15, 30] }] }],
+    axes: [
+      { id: 0, kind: 'cat', axPos: 'b' },
+      { id: 1, kind: 'val', axPos: 'l' },
+    ],
+  },
+  legend: { position: 'b' },
+}
+const { svg: chartSvg } = renderChartSVG(chart, { width: 480, height: 300 })
+
+const { svg: shapeSvg } = renderShapeSVG(roundedRect({ w: 200, h: 120 }))
+```
+
+The interactive playground (every preset shape, chart catalogue) is at
+<https://sedrew.github.io/office-graphics/>.
+
+## Repository
 
 ```
 packages/
-  core/     framework-agnostic math + geometry + preset-shape engine (zero deps)
-  charts/   SVG renderer for DrawingML-style charts (ChartSpec → SVG)
-  shapes/   SVG renderer for MS Office auto-shapes (ShapeSpec → SVG)
+  core/            geometry, paths, preset shapes, colour, effects   (published)
+  charts/          ChartSpec → SVG / layout                          (published)
+  shapes/          ShapeSpec → SVG / CSS / DrawingML                 (published)
+  parity-analyze/  PNG/SVG fidelity harness, CLI + MCP server        (private)
+docs/              VitePress playground site                         (private)
 ```
 
-Two consumer grains:
+Development needs [Bun](https://bun.sh):
 
-1. **web** — render copies of Office charts / shapes as self-contained SVG.
-2. **pptx engines (js/ts)** — depend on `core` (or `charts`'
-   `computeChartLayout`) to *compute layout* — plot area, axis ticks, legend
-   box, shape outlines — for seamless integration, no SVG.
+```sh
+bun install
+bun run typecheck
+bun run test        # core + charts + shapes (unit + golden corpus)
+bun run build       # core → charts → shapes, into packages/*/dist
+bun run docs:dev    # the playground site
+```
 
-- `core` renders nothing and has no dependencies.
-- `charts` depends on `core`. Proportional text measurement ("rich-text"
-  mode) is opt-in via the optional peer dependency `@vyaz/core`, used in
-  `measure/` only; without it `charts` falls back to `mockMeasure`.
-- `shapes` depends on `core`.
+Inside the repo the packages resolve to their TypeScript source through the
+`@office-graphics/source` export condition, so tests, the docs site and
+scripts need no build; the published tarballs contain `dist/` only.
 
-Commands: `bun run typecheck` · `bun run build` · `bun run test`
-(`test:core` · `test:charts` · `test:shapes`).
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the test corpus and the release
+process, [DECISIONS.md](DECISIONS.md) for the architecture decision log,
+[SPEC-COVERAGE.md](SPEC-COVERAGE.md) for what of the OOXML spec is covered and
+[GAPS.md](GAPS.md) for known gaps.
 
-See `packages/*/README.md` for per-package design, `DECISIONS.md` for the
-architecture decision log, and `CLAUDE.md` for the chart parity-testing
-workflow.
+## License
+
+[Apache-2.0](LICENSE)

@@ -1,123 +1,157 @@
-# charts
+# @office-graphics/charts
 
-Renderer for DrawingML-style charts. **No pptx-assembly runtime** — the only
-dependency is the workspace `core` package (pure geometry / layout math,
-renders nothing). Proportional text ("rich-text" mode) is opt-in through the
-optional peer `@vyaz/core` (`measure/` only).
+DrawingML-style charts rendered to self-contained SVG — or laid out as plain
+data — with visual parity to PowerPoint.
 
-Input is a `ChartSpec` — a close mirror of the OOXML chart part
-(`c:chartSpace` / `c:barChart` / `c:ser` / `c:cat` / `c:val` / …). Output is a
-self-contained SVG string, embeddable in `.pptx` (`slide.addImage`), PDF or
-plain HTML. The goal is visual parity with PowerPoint charts, solved once.
+Input is a `ChartSpec`, a close mirror of the OOXML chart part
+(`c:chartSpace` / `c:plotArea` / `c:barChart` / `c:ser` / `c:cat` / `c:val` /
+…). Output is an SVG string you can embed in HTML, PDF or a `.pptx`
+(as a picture). No pptx-assembly runtime, no DOM.
+
+```sh
+npm i @office-graphics/charts
+# optional, for proportional text measurement:
+npm i @vyaz/core
+```
+
+ESM-only, TypeScript declarations included, Node ≥ 18 / browsers / Bun / Deno.
+Depends on [`@office-graphics/core`](https://www.npmjs.com/package/@office-graphics/core).
+
+## Quick start
+
+```ts
+import { renderChartSVG, type ChartSpec } from '@office-graphics/charts'
+
+const spec: ChartSpec = {
+  title: { text: 'Quarterly revenue' },
+  categories: ['Q1', 'Q2', 'Q3', 'Q4'],
+  plotArea: {
+    plots: [
+      {
+        type: 'bar',
+        barDir: 'col',
+        grouping: 'clustered',
+        series: [
+          { tx: 'Plan', val: [10, 20, 15, 30] },
+          { tx: 'Actual', val: [12, 18, 17, 26] },
+        ],
+      },
+    ],
+    axes: [
+      { id: 0, kind: 'cat', axPos: 'b' },
+      { id: 1, kind: 'val', axPos: 'l' },
+    ],
+  },
+  legend: { position: 'b' },
+}
+
+// width / height in pt — the box the chart occupies on the slide.
+const { svg } = renderChartSVG(spec, { width: 480, height: 300 })
+```
+
+### Chart types
+
+Column / bar (clustered, stacked, 100 %; 2-D and 3-D shapes), line, area
+(2-D / 3-D), pie, doughnut (multi-ring), pie-of-pie / bar-of-pie, 3-D pie,
+scatter, bubble, radar, stock, surface, and combo charts with a secondary
+value axis. Axes: category, value, date (`c:dateAx`), log scales, display
+units, crossings, multi-level categories. Data labels (`c:dLbl` overrides,
+fields, leader lines, callout shapes), trendlines, error bars, data tables,
+gradient / pattern / picture fills, theme colours.
+
+### Proportional text
+
+By default text is measured by `mockMeasure` (no fonts, fixed-advance
+estimate). For real proportional layout install the optional peer
+[`@vyaz/core`](https://www.npmjs.com/package/@vyaz/core), register your
+fonts with its `fontMetricsProvider`, then:
+
+```ts
+import { renderChartSVG, createRichTextMeasure, type ChartSpec } from '@office-graphics/charts'
+
+declare const spec: ChartSpec
+const measure = await createRichTextMeasure()
+const { svg } = renderChartSVG(spec, { width: 480, height: 300, measure })
+```
+
+Text bands (title, legend rows, tick-label gutters) follow each font's `hhea`
+metrics, as PowerPoint does. About 25 common Office families are built in
+(Calibri, Aptos, Arial and Times New Roman measured against PowerPoint);
+unknown families fall back to Unifont's numbers. Register others with
+`registerFontMetrics`:
+
+```ts
+import { registerFontMetrics, fontLineHeight } from '@office-graphics/charts'
+
+registerFontMetrics('My Sans', { ascent: 0.92, descent: 0.24, lineGap: 0 })
+const em = fontLineHeight('My Sans')   // a legend row / tick label line: ascent + descent, in em
+```
+
+### Layout as data
+
+A pptx-assembly engine placing native chart parts needs only the geometry:
+
+```ts
+import { computeChartLayout, type ChartSpec } from '@office-graphics/charts'
+
+declare const spec: ChartSpec
+const layout = computeChartLayout(spec, { width: 480, height: 300 })
+layout.plotArea      // { x, y, w, h, source: 'auto' | 'manualLayout' }
+layout.valueAxis     // { domain, step, ticks, coords }
+layout.categoryAxis  // { count, step, anchors }
+layout.legend        // { x, y, w, h, entries }
+layout.bars          // per-bar rects
+```
+
+`resolveChart(spec, theme, size)` exposes the resolved model itself
+(`ChartModel`): series with their resolved paint, axes, and legend entries —
+`LegendEntry.fill` / `.line` carry the key's own paint (gradient, outline) and
+`.round` marks a bubble series' circular key.
+
+## API
+
+| Export | What |
+| --- | --- |
+| `renderChartSVG(spec, opts)` | → `{ svg, width, height }`; `opts.debug` adds `<g data-layer>` / per-element ids and a `layout` dump |
+| `computeChartLayout(spec, opts)` | → `LayoutDump` (plain data, no SVG) |
+| `resolveChart`, `resolveAxes` | spec + theme → resolved model / axes |
+| `paintChart(model, surface, ctx)`, `SvgSurface`, `Surface` | low level: paint into your own surface |
+| `drawBars`, `drawBarLabels`, `drawPie`, `drawLine`, `drawMarker`, `drawArea`, `drawScatter`, `drawRadar` | individual marks |
+| `mockMeasure`, `createRichTextMeasure` (alias `createVyazMeasure`) | text measurement |
+| `fontMetrics`, `fontLineHeight`, `registerFontMetrics`, `labelUnit`, `titleLine` | font-metrics table |
+| `DEFAULT_THEME`, `seriesColor`, `resolveColor`, `makeFormatter` | theme / number format helpers |
+| `geometry` | re-export of `@office-graphics/core`'s `geometry` namespace |
+| every `ChartSpec` type | `Plot`, `BarPlot`, `ScatterSeries` (incl. `dPt` per-point fill / outline for bubbles), `Axis`, `Legend`, `Title`, … |
 
 ## Layering
 
 ```
 spec.ts        ChartSpec — the input model (DrawingML-shaped). Types only.
-   │
 resolve.ts     spec + theme + defaults → ChartModel   (the styling cascade)
-   │
-measure/       ChartModel text → text layout → flat metrics + positioned spans
-   │           ── the ONLY module that imports @vyaz/core
-   ▼
-core/geometry/ PURE math: numbers → coordinates.  (the `core` workspace package)
-   │           scale · nice · ticks · band (bar subdivision) · partition · snap
-   │           No imports from surface/ or measure/. Unit-tested on numbers.
-   ▼
+measure/       text → metrics; the ONLY module that imports @vyaz/core
+core/geometry  pure math: numbers → coordinates (in @office-graphics/core)
 paint/         marks + parts drawn against the Surface abstraction only
-   │
-surface/       Surface interface
-   ├─ SvgSurface   → string      (implemented)
-   └─ CanvasSurface / PdfSurface (later — one file each, paint/ untouched)
+surface/       Surface interface → SvgSurface (string)
 ```
 
-The `PathCmd[]` contract (not a `d` string) between `core`/`paint` and the
-Surface is what keeps a second output backend cheap. It is defined in `core`
-(`core/geometry/types.ts`) and shared with `shapes`.
+The `PathCmd[]` contract between `paint` and the `Surface` keeps another
+output backend (canvas, PDF) a single file.
 
-## Status
+## Known limitations
 
-- **M1** — scaffold: `geometry/` (pure math) with tests; `Surface`/`SvgSurface`;
-  `ChartSpec` types; `renderChartSVG` draws the chartSpace + plotArea frames.
-- **M2** — rich-text via the optional peer (`measure/text.ts`), real title + legend layout
-  (`paint/parts/legend.ts`): entries flow/wrap for top/bottom, stack for
-  left/right, and the plot area shrinks to fit. `resolve.ts` now produces the
-  primary plot's series (name + palette color) and legend entries.
-- **M3** — scales + axes + gridlines. `geometry/domain.ts` (value extent per
-  grouping), `format.ts` (NumFmt enum), `resolve-axes.ts` (nice domain, tick
-  values, PowerPoint-parity defaults), `paint/parts/axis.ts` +
-  `paint/parts/gridlines.ts`. Axis gutters feed `partition`.
-- **M4** — bar / column marks (`paint/marks/bar.ts` over `geometry/band.ts`):
-  clustered / stacked / percentStacked, per-series + per-point (`dPt`) fills,
-  clipped to the plot. Value data labels (`paint/parts/data-labels.ts`):
-  outEnd / ctr / inEnd / inBase. Column orientation only so far.
-- **M6** — pie / doughnut (`paint/marks/pie.ts` over `geometry/arc.ts`):
-  slices with white separators, doughnut hole, explode, radial "cat %/value"
-  labels. `paint/chart.ts` branches pie vs cartesian.
-- **M5** — line + area (`paint/marks/{line,area}.ts` over `geometry/spline.ts`):
-  markers (symbol cycle), Catmull-Rom `smooth`, `dispBlanksAs` gap/zero/span,
-  stacked / percentStacked cumulation (`stackLines` in `paint/chart.ts`),
-  translucent standard areas / opaque stacked bands.
-- **M7** — scatter + bubble + radar. `resolve-axes.ts` grows `xy` (two value
-  axes; `buildValueAxis` helper), `paint/parts/axis.ts` grows a horizontal
-  value axis. `paint/marks/scatter.ts` (connect line + markers, bubble radius
-  ∝ √size · bubbleScale). `geometry/radar.ts` + `paint/marks/radar.ts` +
-  `paint/parts/radar-grid.ts` (rings, spokes, perimeter + radial labels,
-  standard/marker/filled). `paint/chart.ts` branches: pie → radar → scatter →
-  cartesian.
+Measured against PowerPoint 16.x (macOS); see
+[DECISIONS.md, entry 028](https://github.com/sedrew/office-graphics/blob/main/DECISIONS.md).
 
-- **M8** — horizontal bars (`barDir:'bar'`). `resolve-axes.ts` `ResolvedCategoryAxis.reversed` (first category at the bottom, PowerPoint default; `scaling.orientation:'minMax'` flips). `paint/parts/axis.ts` gains a vertical category axis (`layout/drawCategoryAxisV`). `geometry/band.ts` `catReversed`. `paint/chart.ts` `paintHBars` branch (value=bottom via the M7 `drawValueAxisH`, category=left).
-- **Doughnut variants** — `PiePlot.series` is now `Series[]`: multiple series → a
-  multi-ring doughnut (inner→outer, colour held by category). Plus
-  `PiePlot.centerText` (hole KPI), per-ring `dPt.explosion`, `firstSliceAng`,
-  any `holeSize` (thin-ring gauges). `model.pie.explodeByRing`,
-  `model.pie.centerText`; `drawPie` splits the hole→outer band into equal rings.
-- **M9** — combo (`plots[]`) + secondary value axis. `ChartModel.plots: ResolvedPlot[]` (every cartesian plot; length 1 = single-plot fast path). `ResolvedAxes.value2` (right axis, `spec` a plot sets `secondaryAxis:true`, an `axPos:'r'` val axis styles it). Series colors run sequentially across plots. `drawValueAxis` now handles `pos:'r'`. The col cartesian branch loops `model.plots` (later plots paint on top); `drawCol{Bar,Line,Area}Plot` helpers.
+- Value-axis tick labels and legend text are vertically off by ~1 pt for
+  fonts other than Unifont (Unifont within 0.3 pt).
+- A horizontal value axis picks denser steps than PowerPoint (e.g. 0–50 by 5
+  where PowerPoint steps by 10 at 538 pt).
+- Stacked-bar `ctr` labels (kept centred) and the `outEnd` label gap (2 pt)
+  are not yet measured in PowerPoint.
+- Fonts outside the built-in metrics table use their `hhea` numbers
+  unverified.
+- Text measured without `@vyaz/core` is an estimate.
 
-- **Parity pass** — `geometry/nice.ts` now nices the tick STEP (`niceStep`,
-  1/2/2.5/5 ladder, `range/6`) instead of the whole range — PowerPoint-matching
-  gridline counts (1124 → 0..1200 @ 200, not 0..1500 @ 500). Added
-  `plotArea.layout` (`c:manualLayout`, `{x,y,w,h}` fractions of the chart area)
-  — pins the plot box to reproduce a specific exported chart. First golden case
-  `slide01-stacked-col` reaches **98.3%** pixel match vs the PowerPoint export.
+## License
 
-- **Debug mode + per-element diff** — `renderChartSVG(spec, { debug: true })`
-  emits `<g data-layer>` + per-element `id`/`data-*` (from `DrawMeta` threaded
-  through `Surface`) and returns a flat `layout` geometry dump. Output pixels
-  are identical; off by default with no overhead. `tests/diff-analyze.ts`:
-  when a case is below `reference.analyzeBelow` (default 99%), it isolates each
-  layer then each element (`display="none"` on the rest, re-rasterise), scores
-  its bbox against the reference, and reports `match% · shift(px) · ΔE ·
-  MOVED`. Writes `__diffs__/analysis.{md,json}`; top offenders go in the test
-  failure message.
-
-Next: date axis · series effects (shadow/glow/α) · multi-level category labels ·
-per-axis tick-label color · title manual layout / align · CanvasSurface.
-
-## Use
-
-```ts
-import { renderChartSVG } from '@office-graphics/charts'
-
-const { svg } = renderChartSVG(spec, { width: 480, height: 300 })
-```
-
-For real proportional text (labels, legend, tick collision) install the optional
-`@vyaz/core` peer, register fonts with its `fontMetricsProvider`, then:
-
-```ts
-import { renderChartSVG, createRichTextMeasure } from '@office-graphics/charts'
-const measure = await createRichTextMeasure()
-const { svg } = renderChartSVG(spec, { width: 480, height: 300, measure })
-```
-
-Need only the geometry (a pptx-assembly engine placing native chart parts)?
-`computeChartLayout(spec, opts)` returns the plot area, axis domain / ticks /
-tick coordinates, category anchors and legend / title boxes as plain data, no
-SVG.
-
-## Test
-
-```bash
-bun run test:charts
-```
+Apache-2.0
