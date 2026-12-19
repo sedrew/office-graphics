@@ -16,18 +16,26 @@ In the repo every package's `main` / `types` / `exports` point at
 `src/*.ts`: bun, tsx, vitest, vitepress and tsc read the TypeScript source,
 and nothing needs to be built for tests, the docs site or scripts. The
 `dist/` mapping lives in `publishConfig`. Packing (`bun pm pack`,
-`bun publish`, `npm pack`, `npm publish`) runs the package's `prepack`:
-build `dist/`, then `scripts/pack-manifest.mjs swap`, which
+`bun publish`, `npm pack`) runs the package's `prepack`: build `dist/`, then
+`scripts/pack-manifest.mjs swap`, which
 
 - hoists `publishConfig.{exports,main,module,types}` to the top level,
-- rewrites `workspace:^` to the real version (`^0.1.1`),
+- rewrites `workspace:^` to the real version (e.g. `^0.1.2`),
 - keeps the source manifest in `.package.json.pack-backup`;
 
-`postpack` puts the source manifest back. Both bun and npm re-read the
-manifest after `prepack`, so the tarball (and the registry metadata) only
-ever reference `dist/`. If a pack is interrupted, `package.json` stays in its
+`postpack` puts the source manifest back, so the tarball only ever
+references `dist/`. If a pack is interrupted, `package.json` stays in its
 published form — `git checkout packages/<name>/package.json`, or any later
 `prepack`, restores it.
+
+**Never `npm publish` from a package directory.** npm takes the registry
+metadata (what installers resolve dependencies from) from the manifest it
+read *before* `prepack`, i.e. `src/` and `workspace:^` — 0.1.1 went out like
+that and is deprecated. A `prepublishOnly` guard
+(`pack-manifest.mjs guard`) now fails that path. Publish the packed tarball
+(`npm pack`, then `npm publish <tgz>` — no lifecycle scripts run, metadata
+comes from the tarball; this is what `release.yml` does) or use
+`bun publish`, which sends the swapped manifest.
 
 ## Developing against a local checkout (`file:`)
 
@@ -57,7 +65,7 @@ packages; it reads `src/` and needs no build of office-graphics:
   office-graphics.
 - tsc type-checks the packages' `.ts` source (it is not a `.d.ts`), so the
   consumer's compiler options must accept it (`strict` is fine).
-- Switching to npm later: replace the `file:` ranges with `^0.1.1` and drop
+- Switching to npm later: replace the `file:` ranges with `^0.1.2` and drop
   the `overrides`.
 
 ## Tests
@@ -107,7 +115,9 @@ shapes, skipping a version that is already on the registry.
    repository secret `NPM_TOKEN` (publish rights on the scope) for the first
    release run and delete it once trusted publishing is configured, or publish the first version
    by hand (`npm login`, then the *Pack* and *Publish* steps of the workflow
-   locally — without `--provenance`, which needs CI).
+   locally — `npm publish <tgz>`, without `--provenance`, which needs CI).
+   A token used from CI must be a granular token with *Bypass two-factor
+   authentication* enabled, or npm answers `EOTP`.
 3. Optionally protect the GitHub environment `npm` (required reviewers).
 
 ### Each release

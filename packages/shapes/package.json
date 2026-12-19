@@ -1,6 +1,6 @@
 {
   "name": "@office-graphics/shapes",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "MS Office auto-shapes (all 187 presets, fills, lines, effects) rendered to SVG / CSS, and exported back to DrawingML.",
   "keywords": [
     "drawingml",
@@ -61,6 +61,7 @@
   },
   "scripts": {
     "build": "rm -rf dist && tsc -p tsconfig.json",
+    "prepublishOnly": "node ../../scripts/pack-manifest.mjs guard",
     "prepack": "bun run build && node ../../scripts/pack-manifest.mjs swap",
     "postpack": "node ../../scripts/pack-manifest.mjs restore"
   },

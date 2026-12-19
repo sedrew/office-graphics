@@ -14,7 +14,15 @@
  * and on `postpack` restores the backup. Both package managers re-read the
  * manifest after `prepack`, so the swapped one is what lands in the tarball.
  *
- *   node ../../scripts/pack-manifest.mjs swap | restore    (cwd = the package)
+ *   node ../../scripts/pack-manifest.mjs swap | restore | guard   (cwd = the package)
+ *
+ * `guard` runs as `prepublishOnly`. `npm publish` from the package directory
+ * reads the manifest for the registry metadata *before* `prepack`, so the
+ * registry would get `main: ./src/index.ts` and `workspace:^` (it happened to
+ * 0.1.1) even though the tarball is right. The guard stops that path; publish
+ * a packed tarball instead (`npm pack` → `npm publish <tgz>`, as
+ * release.yml does — no lifecycle scripts run for a tarball) or use
+ * `bun publish`, which sends the swapped manifest.
  */
 import { readFileSync, writeFileSync, existsSync, renameSync, readdirSync } from 'node:fs'
 import { join, resolve, dirname } from 'node:path'
@@ -74,9 +82,26 @@ function restore() {
   if (existsSync(backupPath)) renameSync(backupPath, manifestPath)
 }
 
+function guard() {
+  const agent = process.env.npm_config_user_agent ?? ''
+  if (agent.startsWith('bun/')) return
+  console.error(
+    [
+      'pack-manifest: do not publish this package from its directory with npm —',
+      'npm would send the source manifest (src/, workspace:^) as the registry metadata.',
+      'Publish the packed tarball instead:',
+      '  npm pack --pack-destination ../../.release',
+      '  npm publish ../../.release/<name>-<version>.tgz --access public',
+      '(or `bun publish`). See CONTRIBUTING.md → Releasing.',
+    ].join('\n'),
+  )
+  process.exit(1)
+}
+
 if (mode === 'swap') swap()
 else if (mode === 'restore') restore()
+else if (mode === 'guard') guard()
 else {
-  console.error('usage: pack-manifest.mjs swap | restore')
+  console.error('usage: pack-manifest.mjs swap | restore | guard')
   process.exit(2)
 }
