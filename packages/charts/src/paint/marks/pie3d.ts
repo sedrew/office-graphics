@@ -18,6 +18,7 @@ import type { ChartModel } from '../../resolve.js'
 import { DEFAULTS } from '../../spec.js'
 import { shift } from '../../theme.js'
 import { hex } from '../../theme.js'
+import { point } from '../anim.js'
 
 const TOP = 0.985
 const lit = (theta: number) => Math.max(0, Math.min(1, 0.6 - 0.23 * Math.sin(theta)))
@@ -54,7 +55,7 @@ export function drawPie3D(model: ChartModel, surface: Surface, plot: Box, measur
           ? { kind: 'solid', color: tone(c, lit(f.from)) }
           : // a front wall runs right (its `from`, near 3 o'clock) → left: left stop = `to`
             { kind: 'linear', angle: 0, stops: [{ offset: 0, color: tone(c, lit(f.to)) }, { offset: 1, color: tone(c, lit(f.from)) }] }
-    surface.path(f.path, { fill })
+    point(surface, 0, f.index, () => surface.path(f.path, { fill }))
   }
 
   // labels on the slice tops
@@ -81,6 +82,6 @@ export function drawPie3D(model: ChartModel, surface: Surface, plot: Box, measur
     // on the top, 2/3 of the way out along the slice's middle
     const x = g.cx + s.dx + (g.rx * 2 * Math.sin(s.midAngle)) / 3
     const y = g.cy + s.dy - (g.ry * 2 * Math.cos(s.midAngle)) / 3
-    surface.text(m.layout, { x: x - m.w / 2, y: y - m.h / 2 })
+    point(surface, 0, s.index, () => surface.text(m.layout, { x: x - m.w / 2, y: y - m.h / 2 }))
   }
 }

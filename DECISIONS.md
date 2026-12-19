@@ -4,6 +4,59 @@ Newest first. Each entry: what was decided, why, what else was on the table.
 
 ---
 
+## 029 — Animation-ready SVG (`animatable`) + `buildSteps`
+
+For slide animations (pptx build, HTML with Web Animations, odp) a chart or
+shape must be addressable by series / point / background, in the order
+PowerPoint reveals a chart build.
+
+1. **Grouping through `Surface.scope`, not a second renderer.** Painters wrap
+   each point / series part in `scope({ role, series, category, hints })`
+   (via `paint/anim.ts`); an animatable `SvgSurface` turns that into
+   `<g data-og-role>` and opens a `series` container around consecutive
+   scopes of one series. `scope` is optional on `Surface`, and without
+   `animatable` the surface does not have it, so the painters call `fn`
+   directly: output and work are unchanged. *Alternative:* post-process the
+   debug SVG (`data-series` on leaves) — rejected: most marks carried no
+   meta, and a regex pass over SVG is fragile.
+2. **Paint order wins over one-group-per-series.** Moving a series' labels
+   into its marks group would put series 0's labels under series 1's bars
+   (clustered / overlapping columns) — a visible change. So a series may
+   have several `series` containers (marks, then labels; 3-D bars sorted
+   back to front interleave series), each label its own `point` group with
+   `data-series` / `data-category`. Selectors match all containers of a
+   series. Checked: unwrapping the `data-og` groups gives the plain SVG
+   byte for byte (every golden, every chart kind in the tests).
+3. **Series index = position across all plots** of the spec (a combo's
+   line after its bars), the order PowerPoint builds series in. Pie:
+   the one series; doughnut: a series per ring.
+4. **What is a point.** Bar / slice / marker / bubble with its data label
+   and drop line. A line is a series part (`series-line`, one per unbroken
+   run, with cumulative lengths per category), an area `series-area` (x per
+   category); in a category build they are drawn up to the step's category
+   (`drawTo`). Trendlines, error bars, bar series lines, a pie-of-pie's
+   combined slice are `series-extra` (with the last category). High-low
+   lines / up-down bars are `group-line` per category. A surface chart is
+   one `plot`.
+5. **Background** = chart area, plot frame, gridlines, axes, data table,
+   title, legend (PowerPoint's "start by drawing the chart background",
+   `animBg`, default on → step 0; `{ background: false }` → static).
+6. **Hints:** bbox on every group; bars: the base edge's middle + grow
+   direction; lines: lengths; areas: xs; 2-D slices: apex after explosion,
+   angles (degrees clockwise from 12 o'clock), radii. Shapes: bbox without
+   and with effects (clip to the latter), the box centre as the rotation /
+   zoom origin (PowerPoint turns a shape about its own centre), rotation,
+   flip. Shapes draws no text and no `grpSp`, so it has no `text` /
+   `paragraph` groups.
+7. **Not checked in PowerPoint:** the step order (series in spec order;
+   points of a category across all series; lines growing per category) is
+   PowerPoint's documented build semantics, not yet compared against a
+   PowerPoint-saved `bldSub` / a recorded show. Stock series without markers
+   draw nothing of their own, so their `series` steps are empty; the high-low
+   lines / up-down bars come with the last series.
+
+---
+
 ## 028 — PowerPoint chart parity pass (areas, bubbles, markers, bands, legend keys, labels, explosion) + preset guide / handle API
 
 The first pass ran without PowerPoint (it did not answer AppleEvents); a

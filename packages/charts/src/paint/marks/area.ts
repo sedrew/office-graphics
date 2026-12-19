@@ -9,6 +9,7 @@
 import type { Box, Pt } from '@office-graphics/core/geometry/types.js'
 import { areaPath, linePath, smoothPath } from '@office-graphics/core/geometry/spline.js'
 import type { Paint, Stroke, Surface } from '../../surface/types.js'
+import { scoped } from '../anim.js'
 
 export interface AreaMarkInput {
   plot: Box
@@ -33,6 +34,9 @@ export interface AreaMarkInput {
    * area with no `a:ln` has none in PowerPoint).
    */
   line?: Stroke | null
+  /** Animation groups: the series (plot-local index) and each upper point's category / x. */
+  series?: number
+  xs?: [number, number][]
 }
 
 export function drawArea(surface: Surface, inp: AreaMarkInput): void {
@@ -45,7 +49,7 @@ export function drawArea(surface: Surface, inp: AreaMarkInput): void {
         ]
       : inp.lower
 
-  surface.clipRect(inp.plot, () => {
+  const body = () => {
     surface.path(areaPath(inp.upper, lower, inp.smooth), {
       fill: inp.fill ?? { kind: 'solid', color: inp.color, alpha: inp.alpha },
       ...(inp.line ? { stroke: { ...inp.line, join: inp.line.join ?? 'round' } } : {}),
@@ -55,5 +59,8 @@ export function drawArea(surface: Surface, inp: AreaMarkInput): void {
         stroke: { paint: { kind: 'solid', color: inp.color }, width: inp.lineWidth, join: 'round' },
       })
     }
-  })
+  }
+  surface.clipRect(inp.plot, () =>
+    inp.series == null ? body() : scoped(surface, { role: 'series-area', series: inp.series, hints: inp.xs ? { xs: inp.xs } : undefined }, body),
+  )
 }

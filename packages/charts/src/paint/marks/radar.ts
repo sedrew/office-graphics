@@ -13,11 +13,14 @@ import type { RadarGeometry } from '@office-graphics/core/geometry/radar.js'
 import { linePath } from '@office-graphics/core/geometry/spline.js'
 import type { Paint, Stroke, Surface } from '../../surface/types.js'
 import { drawMarker, type MarkerStyle } from './line.js'
+import { animating, point, runLengths, scoped } from '../anim.js'
 
 /** A radar series line with no width of its own, pt. */
 const LINE_WIDTH = 2.25
 
 export interface RadarSeriesDraw {
+  /** Animation groups: the series' index. */
+  series?: number
   values: (number | null)[]
   color: string
   /** `spPr.fill` of a filled radar (with its alpha); `null` = no fill; absent = solid `color`. */
@@ -34,32 +37,45 @@ export function drawRadar(
   series: RadarSeriesDraw[],
   style: 'standard' | 'marker' | 'filled',
 ): void {
+  const anim = animating(surface)
   for (const s of series) {
     const pts: Pt[] = []
+    const cats: number[] = []
     for (let i = 0; i < s.values.length; i++) {
       const v = s.values[i]
       if (v == null || !Number.isFinite(v)) continue
       pts.push(geo.point(i, v))
+      cats.push(i)
     }
     if (pts.length < 2) continue
+    const grouped = anim && s.series != null
 
     const own: Stroke | undefined = s.line ? { join: 'round', ...s.line } : undefined
     if (style === 'filled') {
       const fill = s.fill === null ? undefined : (s.fill ?? { kind: 'solid' as const, color: s.color })
-      if (fill || own) surface.polygon(pts, { fill, stroke: own })
+      if (fill || own) {
+        if (grouped) scoped(surface, { role: 'series-area', series: s.series }, () => surface.polygon(pts, { fill, stroke: own }))
+        else surface.polygon(pts, { fill, stroke: own })
+      }
     } else if (s.line !== null) {
       const stroke: Stroke = own ?? { paint: { kind: 'solid', color: s.color }, width: LINE_WIDTH, join: 'round' }
-      surface.path(linePath([...pts, pts[0]]), { stroke })
+      const cmds = linePath([...pts, pts[0]])
+      if (grouped) scoped(surface, { role: 'series-line', series: s.series, hints: runLengths(cmds, cats) }, () => surface.path(cmds, { stroke }))
+      else surface.path(cmds, { stroke })
     }
     if (style === 'marker') {
-      for (const p of pts) {
-        if (s.marker) drawMarker(surface, p, s.marker)
-        else
-          surface.circle(p, 2.75, {
-            fill: { kind: 'solid', color: s.color },
-            stroke: { paint: { kind: 'solid', color: '#FFFFFF' }, width: 1 },
-          })
-      }
+      pts.forEach((p, k) => {
+        const draw = () => {
+          if (s.marker) drawMarker(surface, p, s.marker)
+          else
+            surface.circle(p, 2.75, {
+              fill: { kind: 'solid', color: s.color },
+              stroke: { paint: { kind: 'solid', color: '#FFFFFF' }, width: 1 },
+            })
+        }
+        if (grouped) point(surface, s.series!, cats[k], draw)
+        else draw()
+      })
     }
   }
 }

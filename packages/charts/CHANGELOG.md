@@ -1,5 +1,15 @@
 # Changelog — @office-graphics/charts
 
+## Unreleased
+
+- `renderChartSVG(…, { animatable: true })`: animation-ready SVG — stable
+  `data-og-role` groups (background parts, series containers, points, series
+  lines / areas) with geometry hints, and `groups` returned as data. Output
+  without the option is unchanged byte for byte.
+- `buildSteps(spec, 'whole' | 'series' | 'category')`: PowerPoint's chart
+  build order as selectors over those groups.
+- `Surface.scope` (optional): the grouping hook custom surfaces may implement.
+
 ## 0.1.2 — 2026-12-19
 
 Use this version: same contents as 0.1.1, published with correct registry

@@ -20,6 +20,7 @@ import type { Stroke, Surface } from '../../surface/types.js'
 import type { ChartModel } from '../../resolve.js'
 import { shift } from '../../theme.js'
 import { LABEL_GAP, drawValueLabels, drawWalls, farSideX, paintWalls } from './cube3d.js'
+import { scoped } from '../anim.js'
 
 const LINE: Stroke = { paint: { kind: 'solid', color: '#4472C4' }, width: 0.75 }
 const L: Vec3 = normalize([0.608, 0.449, 0.654])
@@ -81,7 +82,7 @@ export function drawSurface(model: ChartModel, surface: Surface, plot: Box, meas
   const centre = (t: T): Vec3 => [0, 1, 2].map((k) => (t.a.p[k] + t.b.p[k] + t.c.p[k]) / 3) as Vec3
   tris.sort((s, t) => proj.depth(centre(t)) - proj.depth(centre(s)))
 
-  surface.layer('marks', () => {
+  surface.layer('marks', () => scoped(surface, { role: 'plot' }, () => {
     for (const t of tris) {
       const n = normal(t.a.p, t.b.p, t.c.p)
       const k = lit(n)
@@ -97,7 +98,7 @@ export function drawSurface(model: ChartModel, surface: Surface, plot: Box, meas
       }
       for (const [p, q] of t.meshEdges) surface.path(path([p.p, q.p], false), { stroke: LINE })
     }
-  })
+  }))
 
   // labels
   if (!sf.top) surface.layer('value-axis', () => drawValueLabels(surface, cube, value, vy, measure))

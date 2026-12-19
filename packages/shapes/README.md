@@ -84,6 +84,32 @@ const sp = toDrawingML(roundedRect({ w: 200, h: 120, radius: 20 }))
 - **CSS** — `shapeToCss` / `pathToCss`: `border-radius`, exact `polygon()` or
   `path()` clip.
 
+## Animation-ready SVG
+
+`renderShapeSVG(spec, { animatable: true, name: 'Button' })` wraps the drawing
+in a stable group pair; without `animatable` the output is byte-for-byte the
+plain one (unwrapping the groups gives it back — tested on every golden):
+
+```
+<g data-og-role="shape" id="Button" data-name="Button"
+   data-og-bbox="x y w h" data-og-bbox-fx="x y w h" data-og-origin="cx cy"
+   data-og-rotation="30" data-og-flip="h|v|hv">
+  <g data-og-role="body">  fill + line + effects (shadow, glow, reflection …)  </g>
+</g>
+```
+
+- `data-og-bbox` — the shape as drawn (turned / flipped, line half-width in),
+  no effects; `data-og-bbox-fx` — with effects: clip a wipe / fly to this one
+  or the shadow is cut.
+- `data-og-origin` — the rotation / zoom centre: the shape box's centre, as
+  in PowerPoint (a shape turns about its own centre, so the point is the
+  same before and after its `rot` / flip).
+- Effect filters use `userSpaceOnUse` regions inside the body, so a
+  transform on the `shape` / `body` group scales them with the shape.
+- `RenderResult.anim` returns the same hints as data. The shapes renderer
+  draws no text and no group shapes (`grpSp`): `text` / `paragraph` groups
+  belong to the host that renders text over the shape.
+
 ## Preset guide and handle API
 
 Re-exported from `@office-graphics/core`:

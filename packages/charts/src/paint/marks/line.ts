@@ -9,6 +9,7 @@
 import type { Box, Pt } from '@office-graphics/core/geometry/types.js'
 import { linePath, smoothPath } from '@office-graphics/core/geometry/spline.js'
 import type { Stroke, Surface } from '../../surface/types.js'
+import { animating, point, runLengths, scoped } from '../anim.js'
 import type { MarkerSymbol } from '../../markers.js'
 
 export interface MarkerStyle {
@@ -30,19 +31,28 @@ export interface LineMarkInput {
   marker: MarkerStyle | null
   /** The series line's own join / compound / arrow ends (`spPr/a:ln`). */
   extras?: Pick<Stroke, 'join' | 'miterLimit' | 'compound' | 'head' | 'tail'>
+  /** Animation groups: the series (plot-local index) and each point's category (default: its index). */
+  series?: number
+  categories?: number[]
 }
 
 function runs(points: (Pt | null)[], connectGaps: boolean): Pt[][] {
-  if (connectGaps) return [points.filter((p): p is Pt => p != null)]
-  const out: Pt[][] = []
-  let cur: Pt[] = []
-  for (const p of points) {
-    if (p) cur.push(p)
+  return indexedRuns(points, connectGaps).map((r) => r.map((i) => points[i]!))
+}
+
+/** The unbroken runs of a line, as point indexes. */
+function indexedRuns(points: (Pt | null)[], connectGaps: boolean): number[][] {
+  const all = points.flatMap((p, i) => (p ? [i] : []))
+  if (connectGaps) return [all]
+  const out: number[][] = []
+  let cur: number[] = []
+  points.forEach((p, i) => {
+    if (p) cur.push(i)
     else if (cur.length) {
       out.push(cur)
       cur = []
     }
-  }
+  })
   if (cur.length) out.push(cur)
   return out
 }
@@ -117,14 +127,22 @@ export function drawLine(surface: Surface, inp: LineMarkInput): void {
     // only what the series sets (an undefined join must not undo the round one)
     ...Object.fromEntries(Object.entries(inp.extras ?? {}).filter(([, v]) => v != null)),
   }
+  const anim = inp.series != null && animating(surface)
+  const cat = (i: number) => inp.categories?.[i] ?? i
   surface.clipRect(inp.plot, () => {
-    for (const run of runs(inp.points, inp.connectGaps)) {
+    for (const idx of indexedRuns(inp.points, inp.connectGaps)) {
+      const run = idx.map((i) => inp.points[i]!)
       if (run.length < 2 || inp.width <= 0) continue
-      if (inp.smooth) surface.path(smoothPath(run), { stroke })
-      else surface.path(linePath(run), { stroke })
+      const cmds = inp.smooth ? smoothPath(run) : linePath(run)
+      if (!anim) surface.path(cmds, { stroke })
+      else scoped(surface, { role: 'series-line', series: inp.series, hints: runLengths(cmds, idx.map(cat)) }, () => surface.path(cmds, { stroke }))
     }
     if (inp.marker && inp.marker.symbol !== 'none') {
-      for (const p of inp.points) if (p) drawMarker(surface, p, inp.marker)
+      inp.points.forEach((p, i) => {
+        if (!p) return
+        if (anim) point(surface, inp.series!, cat(i), () => drawMarker(surface, p, inp.marker!))
+        else drawMarker(surface, p, inp.marker!)
+      })
     }
   })
 }

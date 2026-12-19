@@ -22,6 +22,7 @@ import type { ChartModel } from '../../resolve.js'
 import { shift } from '../../theme.js'
 import { LABEL_GAP, drawValueLabels, drawWalls, farSideX, paintWalls, polygon } from './cube3d.js'
 import { outward } from './solid3d.js'
+import { scoped } from '../anim.js'
 
 const SHADE = { front: 1, top: 0.76, side: 0.64 }
 const GAP_WIDTH = 150
@@ -133,14 +134,16 @@ export function drawArea3D(model: ChartModel, surface: Surface, plot: Box, measu
         }
       }
       faces.sort((a, b) => proj.depth(b.at) - proj.depth(a.at))
-      for (const f of faces) surface.path(polygon(proj, f.pts), { fill: { kind: 'solid', color: f.color }, stroke: f.stroke })
-      if (!line) {
-        // the front, last: the slab's nearest plane
-        const U = up.map((v) => clampY(vy(v ?? 0)))
-        const L = lo.map((v) => clampY(vy(v)))
-        const front: Vec3[] = [...U.map((y, i): Vec3 => [xAt(i), y, z0]), ...L.map((y, i): Vec3 => [xAt(i), y, z0]).reverse()]
-        surface.path(polygon(proj, front), { fill: { kind: 'solid', color }, stroke: s.line ?? undefined })
-      }
+      scoped(surface, { role: 'series-area', series: si }, () => {
+        for (const f of faces) surface.path(polygon(proj, f.pts), { fill: { kind: 'solid', color: f.color }, stroke: f.stroke })
+        if (!line) {
+          // the front, last: the slab's nearest plane
+          const U = up.map((v) => clampY(vy(v ?? 0)))
+          const L = lo.map((v) => clampY(vy(v)))
+          const front: Vec3[] = [...U.map((y, i): Vec3 => [xAt(i), y, z0]), ...L.map((y, i): Vec3 => [xAt(i), y, z0]).reverse()]
+          surface.path(polygon(proj, front), { fill: { kind: 'solid', color }, stroke: s.line ?? undefined })
+        }
+      })
     }
   })
 

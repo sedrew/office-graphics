@@ -9,7 +9,8 @@
 import type { Box } from '@office-graphics/core/geometry/types.js'
 import { computeBars, type BarGrouping, type BarRect } from '@office-graphics/core/geometry/band.js'
 import { crisp } from '@office-graphics/core/geometry/snap.js'
-import type { Paint, Stroke, Surface } from '../../surface/types.js'
+import type { AnimHints, Paint, Stroke, Surface } from '../../surface/types.js'
+import { animating, point as animPoint } from '../anim.js'
 
 export interface BarMarksInput {
   plot: Box
@@ -43,6 +44,17 @@ export interface BarMarksInput {
 
 const INVERT_FILL: Paint = { kind: 'solid', color: '#FFFFFF' }
 const INVERT_LINE: Stroke = { paint: { kind: 'solid', color: '#000000' }, width: 0.75 }
+
+/** Where a bar grows from (the middle of its value-axis-side edge) and which way. */
+export function barHints(r: BarRect, dir: 'col' | 'bar'): AnimHints {
+  if (dir === 'col')
+    return r.negative
+      ? { base: { x: r.x + r.w / 2, y: r.y }, grow: 'down' }
+      : { base: { x: r.x + r.w / 2, y: r.y + r.h }, grow: 'up' }
+  return r.negative
+    ? { base: { x: r.x + r.w, y: r.y + r.h / 2 }, grow: 'left' }
+    : { base: { x: r.x, y: r.y + r.h / 2 }, grow: 'right' }
+}
 
 /** Returns the computed rects so the caller can also place data labels on them. */
 export function drawBars(surface: Surface, inp: BarMarksInput): BarRect[] {
@@ -81,15 +93,18 @@ export function drawBars(surface: Surface, inp: BarMarksInput): BarRect[] {
       }
       if (!fill && !outline) continue
       const sw = outline?.width ?? 0
-      surface.rect(
-        sw > 0
-          ? { x: crisp(r.x, sw), y: crisp(r.y, sw), w: r.w, h: r.h }
-          : { x: r.x, y: r.y, w: r.w, h: r.h },
-        { fill, stroke: outline ?? undefined },
-        inp.annotate
-          ? { role: 'bar', series: r.series, category: r.category, calc: { value: r.value } }
-          : undefined,
-      )
+      const draw = () =>
+        surface.rect(
+          sw > 0
+            ? { x: crisp(r.x, sw), y: crisp(r.y, sw), w: r.w, h: r.h }
+            : { x: r.x, y: r.y, w: r.w, h: r.h },
+          { fill, stroke: outline ?? undefined },
+          inp.annotate
+            ? { role: 'bar', series: r.series, category: r.category, calc: { value: r.value } }
+            : undefined,
+        )
+      if (animating(surface)) animPoint(surface, r.series, r.category, draw, barHints(r, inp.barDir))
+      else draw()
     }
   })
 

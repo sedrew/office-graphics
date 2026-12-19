@@ -54,12 +54,40 @@ export interface RenderOpts {
    * (pt; default the shape's own box). No group fill → no fill.
    */
   groupFill?: { fill: Fill | null; box?: Box }
+  /**
+   * Animation-ready SVG: the drawing is wrapped in `<g data-og-role="shape">`
+   * (`id` / `data-name` from `name`) holding `<g data-og-role="body">` (fill,
+   * line, effects), with hints — `data-og-bbox` (the turned / flipped
+   * geometry, line included, no effects), `data-og-bbox-fx` (with effects:
+   * clip a wipe / fly to it, or the shadow is cut), `data-og-origin` (the
+   * rotation / zoom centre: the shape box's centre, as PowerPoint), and
+   * `data-og-rotation` / `data-og-flip`. Off by default: the output is
+   * byte-for-byte the plain one.
+   */
+  animatable?: boolean
+  /** Object name (`p:cNvPr/@name`): the shape group's `id` and `data-name` (animatable only). */
+  name?: string
+}
+
+/** Geometry hints of an animatable render, pt in the SVG's user space. */
+export interface ShapeAnimHints {
+  /** `[x, y, w, h]`: the drawn shape (turned / flipped, line half-width included), no effects. */
+  bbox: [number, number, number, number]
+  /** `[x, y, w, h]`: with effects (shadow, glow, reflection, soft edge, blur). */
+  bboxFx: [number, number, number, number]
+  /** Rotation / zoom centre: the shape box's centre (unchanged by its own rotation / flip). */
+  origin: { x: number; y: number }
+  rotation: number
+  flipH: boolean
+  flipV: boolean
 }
 
 export interface RenderResult {
   svg: string
   width: number
   height: number
+  /** `animatable` only. */
+  anim?: ShapeAnimHints
 }
 
 /** An 8 × 8 preset pattern as an SVG `<pattern>` (1 pt pixels, anchored at the drawing's origin). */
@@ -343,6 +371,33 @@ export function renderShapeSVG(specIn: ShapeSpec, opts: RenderOpts = {}): Render
     content = fx.markup
     view = unionBox(view, fx.extent)
   }
+  let anim: ShapeAnimHints | undefined
+  if (opts.animatable) {
+    // the geometry as drawn: flip about the centre, then turn (as `rot` draws it)
+    const a = ((spec.rotation ?? 0) * Math.PI) / 180
+    const c = Math.cos(a)
+    const sn = Math.sin(a)
+    const ox = spec.w / 2
+    const oy = spec.h / 2
+    const fx = spec.flipH ? -1 : 1
+    const fy = spec.flipV ? -1 : 1
+    const m: [number, number, number, number, number, number] = [c * fx, sn * fx, -sn * fy, c * fy, ox - c * fx * ox + sn * fy * oy, oy - sn * fx * ox - c * fy * oy]
+    const geo = geom.details?.length ? [...geom.path, ...geom.details] : geom.path
+    const g = pathBBox(transformPath(m, arcsToCubics(geo)))
+    const e = st && geom.paint?.stroke !== false ? (st.width ?? 1) / 2 : 0
+    const b: Box = { x: g.x - e, y: g.y - e, w: g.w + 2 * e, h: g.h + 2 * e }
+    const bf = withFx ? unionBox(b, view) : b
+    const arr = (q: Box): [number, number, number, number] => [q.x, q.y, q.w, q.h]
+    anim = { bbox: arr(b), bboxFx: arr(bf), origin: { x: ox, y: oy }, rotation: spec.rotation ?? 0, flipH: !!spec.flipH, flipV: !!spec.flipV }
+    const name = opts.name != null ? ` id="${escAttr(opts.name)}" data-name="${escAttr(opts.name)}"` : ''
+    const nums = (q: number[]) => q.map(numAttr).join(' ')
+    content =
+      `<g data-og-role="shape"${name} data-og-bbox="${nums(anim.bbox)}" data-og-bbox-fx="${nums(anim.bboxFx)}" ` +
+      `data-og-origin="${numAttr(ox)} ${numAttr(oy)}"` +
+      (anim.rotation ? ` data-og-rotation="${numAttr(anim.rotation)}"` : '') +
+      (spec.flipH || spec.flipV ? ` data-og-flip="${spec.flipH ? 'h' : ''}${spec.flipV ? 'v' : ''}"` : '') +
+      `><g data-og-role="body">${content}</g></g>`
+  }
   const pad = opts.padding ?? 0
   view = { x: view.x - pad, y: view.y - pad, w: view.w + 2 * pad, h: view.h + 2 * pad }
 
@@ -356,5 +411,9 @@ export function renderShapeSVG(specIn: ShapeSpec, opts: RenderOpts = {}): Render
     content +
     `</svg>`
 
-  return { svg, width: w, height: h }
+  return anim ? { svg, width: w, height: h, anim } : { svg, width: w, height: h }
+}
+
+function escAttr(s: string): string {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 }

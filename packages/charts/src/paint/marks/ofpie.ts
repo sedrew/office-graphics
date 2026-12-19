@@ -17,6 +17,7 @@ import type { Paint, Surface, TextRunLike } from '../../surface/types.js'
 import type { ChartModel } from '../../resolve.js'
 import { DEFAULTS } from '../../spec.js'
 import { drawInsideLabels } from './pie.js'
+import { point, scoped } from '../anim.js'
 import { hex } from '../../theme.js'
 
 const SEPARATOR = { paint: { kind: 'solid' as const, color: '#FFFFFF' }, width: 1 }
@@ -60,7 +61,10 @@ export function drawOfPie(model: ChartModel, surface: Surface, plot: Box, measur
   for (const sl of main) {
     const isOther = sl.index === kept.length
     const fill = isOther ? ({ kind: 'solid', color: op.otherColor } as Paint) : color(kept[sl.index])
-    if (fill) surface.path(sl.path, { fill, stroke })
+    // the combined slice stands for several points: a series part, not a point
+    if (fill)
+      if (isOther) scoped(surface, { role: 'series-extra', series: 0 }, () => surface.path(sl.path, { fill, stroke }))
+      else point(surface, 0, kept[sl.index], () => surface.path(sl.path, { fill, stroke }))
   }
 
   // the second plot
@@ -75,7 +79,7 @@ export function drawOfPie(model: ChartModel, surface: Surface, plot: Box, measur
     second = pieSlices({ values: secondVals, cx: c2.x, cy: c2.y, outerR: r2, startAngle: start })
     for (const sl of second) {
       const fill = color(op.second[sl.index])
-      if (fill) surface.path(sl.path, { fill, stroke })
+      if (fill) point(surface, 0, op.second[sl.index], () => surface.path(sl.path, { fill, stroke }))
     }
     joins = [{ x: c2.x, y: c2.y - r2 }, { x: c2.x, y: c2.y + r2 }]
   } else {
@@ -84,7 +88,8 @@ export function drawOfPie(model: ChartModel, surface: Surface, plot: Box, measur
     op.second.forEach((pi, k) => {
       const hk = (secondVals[k] / secondTotal) * h
       const fill = color(pi)
-      if (fill) surface.rect({ x: sx, y, w: W2, h: hk }, { fill, stroke })
+      const top = y
+      if (fill) point(surface, 0, pi, () => surface.rect({ x: sx, y: top, w: W2, h: hk }, { fill, stroke }))
       y += hk
     })
     joins = [{ x: sx, y: cy - h / 2 }, { x: sx, y: cy + h / 2 }]
@@ -94,8 +99,10 @@ export function drawOfPie(model: ChartModel, surface: Surface, plot: Box, measur
   if (op.serLines && other > 0) {
     const top = polar(cx, cy, R, (start - otherSpan) * DEG)
     const bottom = polar(cx, cy, R, start * DEG)
-    surface.line(top, joins[0], op.serLines)
-    surface.line(bottom, joins[1], op.serLines)
+    scoped(surface, { role: 'series-extra', series: 0 }, () => {
+      surface.line(top, joins[0], op.serLines!)
+      surface.line(bottom, joins[1], op.serLines!)
+    })
   }
 
   // labels (inside, against the rim) on both plots
@@ -122,9 +129,9 @@ export function drawOfPie(model: ChartModel, surface: Surface, plot: Box, measur
     ...kept.map((i) => text(String(model.categories[i] ?? ''), vals[i])),
     text('Other', other),
   ]
-  drawInsideLabels(surface, main, mainLabels, { cx, cy, rim: R, fontSize: fs })
+  drawInsideLabels(surface, main, mainLabels, { cx, cy, rim: R, fontSize: fs }, (k) => (k < kept.length ? kept[k] : null))
   if (op.type === 'pie') {
     const r2 = s * R
-    drawInsideLabels(surface, second, op.second.map((i) => text(String(model.categories[i] ?? ''), vals[i])), { cx: sx + r2, cy, rim: r2, fontSize: fs })
+    drawInsideLabels(surface, second, op.second.map((i) => text(String(model.categories[i] ?? ''), vals[i])), { cx: sx + r2, cy, rim: r2, fontSize: fs }, (k) => op.second[k])
   }
 }
