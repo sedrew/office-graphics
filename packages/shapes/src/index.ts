@@ -6,7 +6,7 @@
  * PowerPoint-style adjust fractions + fill / stroke / effects) → resolved
  * geometry from `core/shape` → the shared `PathCmd[]` contract → SVG.
  *
- *   import { roundedRect, renderShapeSVG } from 'shapes'
+ *   import { roundedRect, renderShapeSVG } from '@office-graphics/shapes'
  *   const { svg } = renderShapeSVG(roundedRect({ w: 200, h: 120, cornerStyle: 'squircle' }))
  *
  * Bring your own surface with `toPath` / `resolveGeometry` — they never touch
@@ -55,7 +55,7 @@ export {
 } from './drawingml.js'
 export { buildFilter, type FilterResult } from './effect-svg.js'
 export { buildVectorEffects, type VectorEffectsInput, type VectorEffectsResult } from './effect-vector.js'
-export { blurredEdgeSteps, probit, BLUR_STEPS, type EdgeSteps } from 'core/effect/steps.js'
+export { blurredEdgeSteps, probit, BLUR_STEPS, type EdgeSteps } from '@office-graphics/core/effect/steps.js'
 export { blipFilter, colorAt } from './fill-svg.js'
 
 export {
@@ -92,9 +92,9 @@ export {
   type PresetHandle,
   type PresetHandleAxis,
   type PresetHandleOpts,
-} from 'core/shape/index.js'
-export { fromD } from 'core/path/index.js'
-export { toD } from 'core/path/to-d.js'
+} from '@office-graphics/core/shape/index.js'
+export { fromD } from '@office-graphics/core/path/index.js'
+export { toD } from '@office-graphics/core/path/to-d.js'
 // Shape IR → render targets (independent — importing one doesn't pull the other)
 export { shapeToD, shapeToSvgPath } from './render/svg.js'
 export { shapeToCss, pathToCss, type CssShape } from './render/css.js'

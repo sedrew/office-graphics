@@ -14,7 +14,7 @@ has with `ChartSpec`. Field names and defaults track PowerPoint.
 ## Use
 
 ```ts
-import { renderShapeSVG, roundedRect, squircle, donut } from 'shapes'
+import { renderShapeSVG, roundedRect, squircle, donut } from '@office-graphics/shapes'
 
 // PowerPoint-default rounded rectangle (radius = 1/6 of the short side)
 renderShapeSVG(roundedRect({ w: 200, h: 120 })).svg
@@ -33,7 +33,7 @@ Bring your own surface — these never touch SVG, so a pptx-assembly or canvas
 consumer can use them for layout only:
 
 ```ts
-import { resolveGeometry, toPath } from 'shapes'
+import { resolveGeometry, toPath } from '@office-graphics/shapes'
 const { path, textRect, effects } = resolveGeometry(spec)
 ```
 

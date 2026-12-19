@@ -97,7 +97,7 @@ per-axis tick-label color · title manual layout / align · CanvasSurface.
 ## Use
 
 ```ts
-import { renderChartSVG } from 'charts'
+import { renderChartSVG } from '@office-graphics/charts'
 
 const { svg } = renderChartSVG(spec, { width: 480, height: 300 })
 ```
@@ -106,7 +106,7 @@ For real proportional text (labels, legend, tick collision) install the optional
 `@vyaz/core` peer, register fonts with its `fontMetricsProvider`, then:
 
 ```ts
-import { renderChartSVG, createRichTextMeasure } from 'charts'
+import { renderChartSVG, createRichTextMeasure } from '@office-graphics/charts'
 const measure = await createRichTextMeasure()
 const { svg } = renderChartSVG(spec, { width: 480, height: 300, measure })
 ```

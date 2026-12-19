@@ -12,9 +12,9 @@
  * above, × 0.64 from below), its line on the edges (PowerPoint 16.93, survey
  * probe pp. 11–14).
  */
-import type { Box } from 'core/geometry/types.js'
-import { linearScale } from 'core/geometry/scale.js'
-import { projectCube, type Vec3 } from 'core/geometry/view3d.js'
+import type { Box } from '@office-graphics/core/geometry/types.js'
+import { linearScale } from '@office-graphics/core/geometry/scale.js'
+import { projectCube, type Vec3 } from '@office-graphics/core/geometry/view3d.js'
 import type { MeasureText } from '../../measure/text.js'
 import type { Stroke, Surface } from '../../surface/types.js'
 import { paintColor } from '../../surface/types.js'

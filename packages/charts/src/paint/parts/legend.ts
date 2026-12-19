@@ -6,7 +6,7 @@
  * `layoutLegend` positions entries relative to the block origin; `paintChart`
  * places the block and `drawLegend` paints it there.
  */
-import type { Box, Pt } from 'core/geometry/types.js'
+import type { Box, Pt } from '@office-graphics/core/geometry/types.js'
 import type { MeasureText } from '../../measure/text.js'
 import type { ChartTheme } from '../../theme.js'
 import type { Paint, Stroke, Surface, TextLayout, TextRunLike } from '../../surface/types.js'

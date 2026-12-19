@@ -11,10 +11,10 @@
  *
  * `import` this and you don't pull the SVG serialiser or `core`'s canvas code.
  */
-import { toD } from 'core/path/to-d.js'
-import { shapeToPath } from 'core/shape/render/path.js'
-import type { Shape } from 'core/shape/ir.js'
-import type { PathCmd } from 'core/geometry/types.js'
+import { toD } from '@office-graphics/core/path/to-d.js'
+import { shapeToPath } from '@office-graphics/core/shape/render/path.js'
+import type { Shape } from '@office-graphics/core/shape/ir.js'
+import type { PathCmd } from '@office-graphics/core/geometry/types.js'
 
 export type CssShape =
   | { via: 'none' }

@@ -3,8 +3,8 @@
  * the far side wall, the floor outline, gridlines along the back and side
  * walls, value labels down the side wall's front edge.
  */
-import type { PathCmd } from 'core/geometry/types.js'
-import type { Projection3D, Vec3 } from 'core/geometry/view3d.js'
+import type { PathCmd } from '@office-graphics/core/geometry/types.js'
+import type { Projection3D, Vec3 } from '@office-graphics/core/geometry/view3d.js'
 import type { MeasureText } from '../../measure/text.js'
 import type { Paint, Stroke, Surface } from '../../surface/types.js'
 import { shift } from '../../theme.js'

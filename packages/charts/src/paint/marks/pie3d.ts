@@ -8,8 +8,8 @@
  * viewer, clockwise): ≈ 0.39 at 3 o'clock, 0.55 in front, 0.84 at 9 o'clock.
  * A wall shades across its span; a radial cut face is flat.
  */
-import type { Box } from 'core/geometry/types.js'
-import { pie3DGeometry } from 'core/geometry/pie3d.js'
+import type { Box } from '@office-graphics/core/geometry/types.js'
+import { pie3DGeometry } from '@office-graphics/core/geometry/pie3d.js'
 import { makeFormatter } from '../../format.js'
 import type { MeasureText } from '../../measure/text.js'
 import type { Paint, Surface, TextRunLike } from '../../surface/types.js'

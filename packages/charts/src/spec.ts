@@ -10,8 +10,8 @@
  * This file is types + defaults only — no rendering, no dependencies.
  */
 
-import type { ColorSpec, ColorContext } from 'core/color/index.js'
-import type { PresetDash, Compound, LineEnd, FillToRect, TileAlign, PresetPatternName } from 'core/shape/index.js'
+import type { ColorSpec, ColorContext } from '@office-graphics/core/color/index.js'
+import type { PresetDash, Compound, LineEnd, FillToRect, TileAlign, PresetPatternName } from '@office-graphics/core/shape/index.js'
 export type { ColorSpec, PresetDash, Compound, LineEnd, FillToRect, TileAlign, PresetPatternName }
 
 // ── paint (local — NOT core's; see surface/types.ts for the render-side twin) ──

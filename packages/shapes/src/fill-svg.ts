@@ -12,7 +12,7 @@
  * matrix closest to the exact formula (`fitColorMatrix`) — approximations.
  * `blur` is a Gaussian blur of `rad` (PowerPoint 16.93 draws nothing for it).
  */
-import type { Box, Pt } from 'core/geometry/types.js'
+import type { Box, Pt } from '@office-graphics/core/geometry/types.js'
 import {
   circleGradient,
   rectGradient,
@@ -25,8 +25,8 @@ import {
   hslPixel,
   fitColorMatrix,
   type FillToRect,
-} from 'core/shape/index.js'
-import { officeGradientStops, pathGradientStops } from 'core/color/index.js'
+} from '@office-graphics/core/shape/index.js'
+import { officeGradientStops, pathGradientStops } from '@office-graphics/core/color/index.js'
 import type { BlipEffect, LinearGradientFill, PathGradientFill, PictureFill } from './spec.js'
 
 type Stops = LinearGradientFill['stops']

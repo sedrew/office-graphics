@@ -23,8 +23,8 @@ import { readdirSync, readFileSync, writeFileSync, existsSync, mkdirSync, statSy
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import pixelmatch from 'pixelmatch'
-import { fromD } from 'core/path/index.js'
-import { renderSvg, encodePng, analyzeShapeDiff, formatShapeDiff } from 'parity-analyze'
+import { fromD } from '@office-graphics/core/path/index.js'
+import { renderSvg, encodePng, analyzeShapeDiff, formatShapeDiff } from '@office-graphics/parity-analyze'
 import { renderShapeSVG, type ShapeSpec, type RenderOpts, type CustomPath } from '../src/index.js'
 
 const HERE = dirname(fileURLToPath(import.meta.url))

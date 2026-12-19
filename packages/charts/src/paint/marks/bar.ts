@@ -6,9 +6,9 @@
  * applying per-series color and per-point (`c:dPt`) overrides, clipped to the
  * plot box.
  */
-import type { Box } from 'core/geometry/types.js'
-import { computeBars, type BarGrouping, type BarRect } from 'core/geometry/band.js'
-import { crisp } from 'core/geometry/snap.js'
+import type { Box } from '@office-graphics/core/geometry/types.js'
+import { computeBars, type BarGrouping, type BarRect } from '@office-graphics/core/geometry/band.js'
+import { crisp } from '@office-graphics/core/geometry/snap.js'
 import type { Paint, Stroke, Surface } from '../../surface/types.js'
 
 export interface BarMarksInput {

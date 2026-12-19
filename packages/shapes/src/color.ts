@@ -4,8 +4,8 @@
  * alpha (`alpha` transforms) into the field's `alpha`. The renderers work on
  * the result; `toDrawingML` also keeps the original element.
  */
-import { resolveColorSpec, type ColorSpec } from 'core/color/index.js'
-import type { Effect } from 'core/effect/index.js'
+import { resolveColorSpec, type ColorSpec } from '@office-graphics/core/color/index.js'
+import type { Effect } from '@office-graphics/core/effect/index.js'
 import type { BlipEffect, ShapeSpec } from './spec.js'
 
 const mul = (a: number | undefined, b: number) => (b < 1 || a != null ? (a ?? 1) * b : undefined)

@@ -1,5 +1,5 @@
 {
-  "name": "charts",
+  "name": "@office-graphics/charts",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -9,7 +9,7 @@
     "./*": "./src/*"
   },
   "dependencies": {
-    "core": "workspace:*"
+    "@office-graphics/core": "workspace:*"
   },
   "peerDependencies": {
     "@vyaz/core": ">=0.7.0"

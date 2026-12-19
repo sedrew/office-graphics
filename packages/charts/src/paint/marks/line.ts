@@ -6,8 +6,8 @@
  * the line breaks at each null. `'zero'` blanks are turned into real points by
  * the caller before this.
  */
-import type { Box, Pt } from 'core/geometry/types.js'
-import { linePath, smoothPath } from 'core/geometry/spline.js'
+import type { Box, Pt } from '@office-graphics/core/geometry/types.js'
+import { linePath, smoothPath } from '@office-graphics/core/geometry/spline.js'
 import type { Stroke, Surface } from '../../surface/types.js'
 import type { MarkerSymbol } from '../../markers.js'
 

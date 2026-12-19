@@ -9,8 +9,8 @@
  * `outEnd` outside), frame / key / shape, a manual offset (with a leader from
  * the slice's rim, `showLeaderLines`), a fixed size. `centerText` fills the hole.
  */
-import type { Box, Pt } from 'core/geometry/types.js'
-import { pieSlices, type PieSlice } from 'core/geometry/arc.js'
+import type { Box, Pt } from '@office-graphics/core/geometry/types.js'
+import { pieSlices, type PieSlice } from '@office-graphics/core/geometry/arc.js'
 import { makeFormatter } from '../../format.js'
 import type { MeasureText, MeasuredText } from '../../measure/text.js'
 import type { Paint, Stroke, Surface, TextRunLike } from '../../surface/types.js'

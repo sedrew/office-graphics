@@ -8,8 +8,8 @@
  * M3 covers the column orientation (value axis vertical/left, category axis
  * horizontal/bottom). Bar-direction swap comes with the marks pass.
  */
-import type { Box, Pt } from 'core/geometry/types.js'
-import { crisp } from 'core/geometry/snap.js'
+import type { Box, Pt } from '@office-graphics/core/geometry/types.js'
+import { crisp } from '@office-graphics/core/geometry/snap.js'
 import type { MeasureText, MeasuredText } from '../../measure/text.js'
 import type { ChartTheme } from '../../theme.js'
 import type { Surface, TextRunLike } from '../../surface/types.js'

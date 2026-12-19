@@ -6,10 +6,10 @@
  * `preset` is a `prstGeom/@prst` subset, `adj` are the 0..1 adjust fractions,
  * omitted values fall back to PowerPoint's.
  */
-import type { PresetName, DefPathFill, PresetDash, Compound, LineEnd, PresetPatternName, FillToRect, TileAlign } from 'core/shape/index.js'
-import type { Effect } from 'core/effect/index.js'
-import type { PathCmd } from 'core/geometry/types.js'
-import type { ColorSpec, ColorContext } from 'core/color/index.js'
+import type { PresetName, DefPathFill, PresetDash, Compound, LineEnd, PresetPatternName, FillToRect, TileAlign } from '@office-graphics/core/shape/index.js'
+import type { Effect } from '@office-graphics/core/effect/index.js'
+import type { PathCmd } from '@office-graphics/core/geometry/types.js'
+import type { ColorSpec, ColorContext } from '@office-graphics/core/color/index.js'
 
 export type { PresetName, PresetDash, Compound, LineEnd, PresetPatternName, FillToRect, TileAlign }
 export type { Effect }

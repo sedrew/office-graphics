@@ -8,9 +8,9 @@
  *
  * A blank value drops that vertex (the polygon connects across).
  */
-import type { Pt } from 'core/geometry/types.js'
-import type { RadarGeometry } from 'core/geometry/radar.js'
-import { linePath } from 'core/geometry/spline.js'
+import type { Pt } from '@office-graphics/core/geometry/types.js'
+import type { RadarGeometry } from '@office-graphics/core/geometry/radar.js'
+import { linePath } from '@office-graphics/core/geometry/spline.js'
 import type { Paint, Stroke, Surface } from '../../surface/types.js'
 import { drawMarker, type MarkerStyle } from './line.js'
 

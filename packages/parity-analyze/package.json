@@ -1,5 +1,5 @@
 {
-  "name": "parity-analyze",
+  "name": "@office-graphics/parity-analyze",
   "version": "0.1.0",
   "private": true,
   "type": "module",

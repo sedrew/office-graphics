@@ -6,7 +6,7 @@
  */
 import { describe, test, expect } from 'vitest'
 import { resolvePreset, renderShapeSVG, toDrawingML, toD } from '../src/index.js'
-import { presetVisualBox } from 'core/shape/index.js'
+import { presetVisualBox } from '@office-graphics/core/shape/index.js'
 
 const W = 200
 const H = 100

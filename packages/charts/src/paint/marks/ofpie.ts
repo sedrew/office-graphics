@@ -9,8 +9,8 @@
  * slice is centred on 3 o'clock with the kept points following it clockwise;
  * the second pie starts at the same angle, the bar stacks its points from the top.
  */
-import type { Box } from 'core/geometry/types.js'
-import { pieSlices, polar } from 'core/geometry/arc.js'
+import type { Box } from '@office-graphics/core/geometry/types.js'
+import { pieSlices, polar } from '@office-graphics/core/geometry/arc.js'
 import { makeFormatter } from '../../format.js'
 import type { MeasureText, MeasuredText } from '../../measure/text.js'
 import type { Paint, Surface, TextRunLike } from '../../surface/types.js'

@@ -7,7 +7,7 @@
 import { describe, test, expect } from 'vitest'
 import { renderChartSVG, type ChartSpec, type Series } from '../src/index.js'
 import { resolveChart } from '../src/resolve.js'
-import { fitTrend, movingAverage, errorRange } from 'core/geometry/trend.js'
+import { fitTrend, movingAverage, errorRange } from '@office-graphics/core/geometry/trend.js'
 import { trendLabel, trendName } from '../src/trend.js'
 import { toParagraphs, createVyazMeasure } from '../src/measure/text.js'
 import { registerTestFonts } from './fonts.js'

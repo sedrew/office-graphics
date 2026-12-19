@@ -5,7 +5,7 @@
  * `at` (degrees, clockwise). These helpers give the rotated block's extent and
  * the origin that lands a chosen point of the block on a target.
  */
-import type { Pt } from 'core/geometry/types.js'
+import type { Pt } from '@office-graphics/core/geometry/types.js'
 
 /** Width / height of the axis-aligned box around a `w`×`h` block rotated by `deg`. */
 export function rotatedExtent(w: number, h: number, deg: number): { w: number; h: number } {

@@ -25,8 +25,8 @@ import type {
   ScatterSeries,
   Series,
   TickMark,
-} from 'charts'
-import { renderChartSVG } from 'charts'
+} from '@office-graphics/charts'
+import { renderChartSVG } from '@office-graphics/charts'
 
 /* ── shared playground data model ────────────────────────────────────────── */
 

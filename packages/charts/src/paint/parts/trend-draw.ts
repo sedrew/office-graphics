@@ -6,13 +6,13 @@
  * Measured on PowerPoint 16.93 (`tests/three-d`, set `trend`): lines 0.75 pt
  * dark by default, error-bar caps 4.5 pt long.
  */
-import type { Box, Pt } from 'core/geometry/types.js'
+import type { Box, Pt } from '@office-graphics/core/geometry/types.js'
 import type { MeasureText } from '../../measure/text.js'
 import type { Stroke, Surface, TextRunLike } from '../../surface/types.js'
 import type { ErrorBars, Trendline } from '../../spec.js'
 import { trendCurve, trendLabel, errorEnds } from '../../trend.js'
 import { makeFormatter } from '../../format.js'
-import { linePath } from 'core/geometry/spline.js'
+import { linePath } from '@office-graphics/core/geometry/spline.js'
 import { hex } from '../../theme.js'
 
 const CAP = 4.5

@@ -2,7 +2,7 @@
  * axis.test.ts — M3: value extent, number formatting, axis resolution.
  */
 import { describe, test, expect } from 'vitest'
-import { valueExtent } from 'core/geometry/domain.js'
+import { valueExtent } from '@office-graphics/core/geometry/domain.js'
 import { makeFormatter } from '../src/format.js'
 import { resolveAxes } from '../src/resolve-axes.js'
 import { DEFAULT_THEME } from '../src/theme.js'

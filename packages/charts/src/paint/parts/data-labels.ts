@@ -16,10 +16,10 @@
  * wrapped and centred inside); `look.shape` draws the frame as that preset —
  * an ellipse around the text box (× √2), a callout with its tail at `tip`.
  */
-import type { Box, PathCmd, Pt } from 'core/geometry/types.js'
-import type { BarRect } from 'core/geometry/band.js'
+import type { Box, PathCmd, Pt } from '@office-graphics/core/geometry/types.js'
+import type { BarRect } from '@office-graphics/core/geometry/band.js'
 import type { MeasureText, MeasuredText } from '../../measure/text.js'
-import { resolvePreset, type PresetName } from 'core/shape/index.js'
+import { resolvePreset, type PresetName } from '@office-graphics/core/shape/index.js'
 import type { Stroke, Surface, TextLayout, TextRunLike } from '../../surface/types.js'
 import type { LabelShape } from '../../spec.js'
 import { rotatedExtent, rotatedOrigin } from './rotated.js'

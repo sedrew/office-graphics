@@ -5,7 +5,7 @@
  *   bun packages/shapes/examples/gen-css-shapes.ts   → css-shapes.html
  */
 import { writeFileSync } from 'node:fs'
-import { shape, SHAPE_NAMES, type ShapeName } from 'core/shape/library.js'
+import { shape, SHAPE_NAMES, type ShapeName } from '@office-graphics/core/shape/library.js'
 import { shapeToCss } from '../src/render/css.js'
 
 const W = 200

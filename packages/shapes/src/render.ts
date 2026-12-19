@@ -6,9 +6,9 @@
  * `<path>` (plus optional gradient / filter defs) sized to the shape and any
  * effect bleed.
  */
-import { toD } from 'core/path/to-d.js'
-import { pathBBox, transformPath, arcsToCubics } from 'core/path/ops.js'
-import type { Box, PathCmd } from 'core/geometry/types.js'
+import { toD } from '@office-graphics/core/path/to-d.js'
+import { pathBBox, transformPath, arcsToCubics } from '@office-graphics/core/path/ops.js'
+import type { Box, PathCmd } from '@office-graphics/core/geometry/types.js'
 import {
   PRESET_PATTERNS,
   PATTERN_PIXEL,
@@ -18,7 +18,7 @@ import {
   lineEndGeometry,
   pathEnds,
   trimPathEnds,
-} from 'core/shape/index.js'
+} from '@office-graphics/core/shape/index.js'
 import { resolveGeometry } from './geometry.js'
 import { renderEffects, hasEffects } from './effect-svg.js'
 import type { Fill, PatternFill, ShapeSpec, Stroke } from './spec.js'

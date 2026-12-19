@@ -20,9 +20,9 @@ import {
   presetAdjToOoxml,
   type ShapeSpec,
 } from '../src/index.js'
-import { pathBBox } from 'core/path/ops.js'
-import { presetVisualBox } from 'core/shape/index.js'
-import { shape } from 'core/shape/library.js'
+import { pathBBox } from '@office-graphics/core/path/ops.js'
+import { presetVisualBox } from '@office-graphics/core/shape/index.js'
+import { shape } from '@office-graphics/core/shape/library.js'
 import { shapeToD } from '../src/render/svg.js'
 import { shapeToCss } from '../src/render/css.js'
 

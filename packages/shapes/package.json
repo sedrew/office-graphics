@@ -1,13 +1,13 @@
 {
-  "name": "shapes",
+  "name": "@office-graphics/shapes",
   "version": "0.1.0",
   "private": true,
   "type": "module",
   "dependencies": {
-    "core": "workspace:*"
+    "@office-graphics/core": "workspace:*"
   },
   "devDependencies": {
-    "parity-analyze": "workspace:*",
+    "@office-graphics/parity-analyze": "workspace:*",
     "pixelmatch": "^7.2.0"
   },
   "exports": {

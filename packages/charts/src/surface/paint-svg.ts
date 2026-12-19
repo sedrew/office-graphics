@@ -5,7 +5,7 @@
  * PowerPoint — see there). A paint is an attribute (`attr`) or a layer drawn
  * under the element, clipped to it (`under`; the element is then unfilled).
  */
-import type { Box, Pt } from 'core/geometry/types.js'
+import type { Box, Pt } from '@office-graphics/core/geometry/types.js'
 import {
   circleGradient,
   rectGradient,
@@ -15,8 +15,8 @@ import {
   PRESET_PATTERNS,
   PATTERN_PIXEL,
   type FillToRect,
-} from 'core/shape/index.js'
-import { officeGradientStops, pathGradientStops } from 'core/color/index.js'
+} from '@office-graphics/core/shape/index.js'
+import { officeGradientStops, pathGradientStops } from '@office-graphics/core/color/index.js'
 import type { GradientStop, LinearGradientPaint, PathGradientPaint, PatternPaint, PicturePaint } from './types.js'
 import { num } from './path.js'
 

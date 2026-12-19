@@ -13,7 +13,7 @@ import {
   presetAdjToOoxml,
   resolveGeometry,
 } from '../src/index.js'
-import { pathBBox } from 'core/path/ops.js'
+import { pathBBox } from '@office-graphics/core/path/ops.js'
 
 const CLOCK = ['pie', 'chord', 'blockArc', 'arc2'] as const
 
