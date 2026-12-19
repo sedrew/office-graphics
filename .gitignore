@@ -166,3 +166,7 @@ packages/shapes/SHAPES.md
 
 # local Claude Code settings (machine paths)
 .claude/
+
+# scratch renders / exports dropped at the repo root while debugging
+/*.png
+/*.pdf
