@@ -4,6 +4,78 @@ Newest first. Each entry: what was decided, why, what else was on the table.
 
 ---
 
+## 028 — PowerPoint chart parity pass (areas, bubbles, markers, bands, legend keys, labels, explosion) + preset guide / handle API
+
+PowerPoint itself was not available for new probes during this pass (it did
+not answer AppleEvents). Each decision says what it rests on; **"not checked
+in PowerPoint"** marks the ones that rest on a hypothesis.
+
+1. **Area outline.** No `a:ln` → no outline; with one (or a chart style's) the
+   whole polygon is stroked, baseline included. `drawArea` keeps its legacy
+   `lineWidth` top-edge stroke for direct callers (the chart passes 0 and
+   `line`). *Basis:* PowerPoint PDF comparison; `area/area-stacked` reference
+   moved slightly closer. *Alternative:* stroke only the top edge with
+   `spPr.line` — rejected, PowerPoint outlines the polygon.
+2. **Bubbles.** The series' resolved fill (alpha, gradient, `none`) and its
+   `spPr.line` (0.75 pt default width — a shape outline, not a series line),
+   `c:dPt` per point; no default outline. Largest diameter at `bubbleScale`
+   100 = **0.245 × min(plot w, h)** (`BUBBLE_MAX_D`). *Basis:* the
+   `scatter/bubble` PowerPoint export (six bubbles, diameters now within 1–2
+   px). *Not checked in PowerPoint:* whether it is min(w, h) or the height on
+   a tall plot (one wide sample); Office docs say "about 25 %", LibreOffice
+   uses 0.25. The bubble x-axis autoscale (PowerPoint 0–60 vs ours 0–50 on
+   that case) is left as is — the rule is unknown.
+3. **Automatic markers / colours by `c:idx`.** Symbol and colour from the
+   series' `c:idx` over the whole chart; in a combo a missing `idx` defaults
+   to the running series number (it restarted at 0 per plot). The automatic
+   marker is filled / outlined in the accent of `c:idx` even when the series
+   has its own line / fill colour; `marker.line` is honoured. *Basis:*
+   `line/line-basic` reference (green line, blue markers).
+4. **Bands follow the font's line height.** The category-label band, the
+   chart / axis title band and the legend row were fitted on Unifont (1 em
+   lines); they now add `(lineHeight − 1) × size`, with `lineHeight` =
+   GDI's `(winAscent + winDescent + max(0, hhea.lineGap − (win − hhea))) /
+   upm` from a table computed from the font files (`font-metrics.ts`:
+   Calibri 1.2207, Arial / Times 1.1499 …; `registerFontLineHeight` adds
+   one). Unknown families count as 1 em, so every Unifont golden and the
+   PowerPoint layout gate are unchanged. *Not checked in PowerPoint:* the
+   formula for non-Unifont fonts (all measured probes use Unifont) — it
+   explains the reported plot ~4 px off. Also: category labels keep the tick
+   room (4 pt) with no tick marks (reported PowerPoint comparison, horizontal
+   bars); value axes unchanged (no data). *Alternatives:* hhea metrics (Mac)
+   — differ for Aptos (1.2207 vs win 1.2847); took win (Office's layout
+   metrics).
+5. **Legend keys.** Sharp squares (the 1 pt corner radius read as a dot at
+   4.5–5.4 pt) in the series' own paint (gradient, outline; per point for
+   pies); bubble series key a circle; a combo's line series keys line +
+   marker. *Basis:* references (sharp, pixel-aligned squares; bubble
+   circles). Our squares sit off the pixel grid, so per-case pixel match
+   moves by ~25 px — accepted, the shape is right.
+6. **inEnd label longer than its bar** (`w + 2·2 pt > bar length`) starts at
+   the base (2 pt in) and runs out past the end. `ctr` / `inBase` unchanged.
+   *Basis:* reported PowerPoint comparison (horizontal bars). *Not checked
+   in PowerPoint:* columns (same rule along the height).
+7. **Exploded pie keeps its size** with an automatic plot: R = half the plot
+   square, shrunk only as far as needed to keep the pulled-out slices'
+   actual outline inside the chart box; offset stays `explosion × R`. A
+   manual `c:plotArea/c:layout` still fits them in (÷ (1 + explosion)) — the
+   gauge test pins that. *Basis:* one raster measurement of a PowerPoint
+   export (explosion 8: PowerPoint R ≈ 1.088 × ours). *Not checked in
+   PowerPoint:* large explosions, doughnuts.
+8. **`presetAdjFromOoxml` / `presetGuideSlots` / `HAND_BUILT_GUIDES`** public
+   (core + shapes): the inverse of `presetAdjToOoxml` and the slot → guide
+   table, so an ODF exporter needs no copy. New kind `deg` names the
+   definition-driven polar angles. *Alternative:* export only the table —
+   the inverse function avoids re-implementing the five conversions.
+9. **`presetHandles(name, { w, h, adj })`** — `a:ahLst` with symbolic and
+   evaluated position / ranges, `avIndex` (= ODF `$n`) and public `slot`.
+   Data for hand-built presets is generated from the ECMA XML into
+   `preset-handles-data.ts` (handles only, 43 presets). Polar pole = shape
+   centre (LibreOffice's import) — *not checked in PowerPoint.* Default box
+   21600 × 21600 (ODF's default `draw:viewBox`).
+
+---
+
 ## 027 — Shape IR is the source of truth; render targets → `shapes`
 
 **Decision.** `resolvePreset(name)` now returns `{ ir, path, textRect, … }`.
