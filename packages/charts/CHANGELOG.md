@@ -1,0 +1,40 @@
+# Changelog — @office-graphics/charts
+
+## 0.1.0 — unreleased
+
+First public release.
+
+- `renderChartSVG(spec, opts)` — `ChartSpec` (a mirror of the OOXML chart
+  part) → self-contained SVG; `computeChartLayout(spec, opts)` → the layout as
+  plain data (plot area, axis ticks and coordinates, legend / title boxes,
+  bar rects).
+- Chart types: column / bar (clustered, stacked, 100 %; 3-D), line, area
+  (2-D / 3-D), pie, multi-ring doughnut, pie-of-pie / bar-of-pie, 3-D pie,
+  scatter, bubble, radar, stock, surface; combo charts with a secondary axis.
+- Axes: category, value, date, log, display units, crossings, multi-level
+  categories. Data labels with `c:dLbl` overrides, fields, leader lines and
+  callout shapes; trendlines, error bars, data tables; theme colours,
+  gradient / pattern / picture fills.
+- PowerPoint parity pass (measured on PowerPoint 16.x):
+  - text bands and tick labels from each font's `hhea` metrics —
+    `fontMetrics`, `fontLineHeight`, `registerFontMetrics`, `labelUnit`,
+    `titleLine`;
+  - legend keys in the series' own paint: `LegendEntry.fill` / `.line`
+    (gradient, outline), `.round` for bubble series;
+  - bubbles: series fill / outline, per-point `ScatterSeries.dPt`, PowerPoint's
+    largest-bubble size and bubble-axis autoscale;
+  - area outlines, automatic markers / colours by `c:idx`, `inEnd` / `ctr` /
+    `inBase` bar labels, pie explosion.
+- Optional peer `@vyaz/core` (≥ 0.7) for proportional text:
+  `createRichTextMeasure()`.
+
+### Known limitations
+
+- Value-axis tick labels and legend text are vertically off by ~1 pt for
+  fonts other than Unifont.
+- A horizontal value axis picks denser steps than PowerPoint (0–50 by 5 where
+  PowerPoint uses 10).
+- Stacked-bar `ctr` labels and the `outEnd` label gap are not yet measured in
+  PowerPoint.
+- Fonts outside the built-in metrics table use their `hhea` numbers
+  unverified.

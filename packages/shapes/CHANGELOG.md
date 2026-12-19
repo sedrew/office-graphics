@@ -1,0 +1,31 @@
+# Changelog — @office-graphics/shapes
+
+## 0.1.0 — unreleased
+
+First public release.
+
+- `renderShapeSVG(spec)` — `ShapeSpec` (any of the 187 presets + aliases,
+  adjust values, rotation / flips, custom geometry) → self-contained SVG.
+- Friendly builders: `rect`, `roundedRect`, `squircle`, `ellipse`, `triangle`,
+  `chevron`, `arrow`, `donut`, `pie`, `star`, `polygon`; corner styles
+  `round` / `snip` / `scoop` / `smooth` / `squircle` / `sharp`.
+- Fills: solid, linear and path gradients, 54 patterns, pictures (stretch /
+  crop / tile + 17 `a:blip` effects), group fill.
+- Lines: preset / custom dashes, compound lines, alignment, joins, caps,
+  arrow ends, gradient / pattern lines.
+- Effects: outer / inner / preset shadows, glow, soft edge, blur, reflection,
+  fill overlay, `effectDag`; `RenderOpts.effects: 'vector'` for filter-free
+  glow and shadows (PDF pipelines).
+- `toDrawingML(spec)` — the native DrawingML twin of the render (preset + full
+  `a:avLst`, or `a:custGeom`; fill, line, effects).
+- `resolveGeometry` / `toPath` / `textRectOf` — geometry without SVG;
+  `shapeToCss` / `pathToCss` — CSS targets.
+- Re-exports the preset guide / handle API from core: `presetAdjToOoxml`,
+  `presetAdjFromOoxml`, `presetGuideSlots`, `HAND_BUILT_GUIDES`,
+  `presetHandles`.
+
+### Known limitations
+
+- Polar handles use the shape centre as the pole (not verified in
+  PowerPoint).
+- Blur, soft edge and `effectDag` are always SVG filters.
