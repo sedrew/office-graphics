@@ -60,3 +60,59 @@ describe('area outline (PowerPoint: none without a:ln, the whole polygon with on
     expect(marks.map((m) => attr(m, 'stroke'))).toEqual([undefined, '#00FF00'])
   })
 })
+
+describe('bubbles (PowerPoint: the series paint, no default outline, max diameter ≈ 0.245 × the plot’s shorter side)', () => {
+  const bubble = (spPr?: Record<string, unknown>, extra: Record<string, unknown> = {}): ChartSpec =>
+    ({
+      plotArea: {
+        plots: [
+          {
+            type: 'scatter',
+            axIds: [0, 1],
+            ...extra,
+            series: [{ tx: 'S', x: [1, 2, 3], y: [1, 2, 3], size: [10, 40, 90], ...(spPr ? { spPr } : {}) }],
+          },
+        ],
+        axes: [
+          { id: 0, kind: 'val', axPos: 'b', crossAx: 1 },
+          { id: 1, kind: 'val', axPos: 'l', crossAx: 0 },
+        ],
+      },
+    }) as ChartSpec
+  const circles = (svg: string) => [...layer(svg, 'marks').matchAll(/<circle ([^>]*?)\/?>/g)].map((m) => m[1])
+  const plotOf = (r: ReturnType<typeof run>) => r.layout!.plotArea!
+
+  test('default: filled with the series colour, opaque, no outline', () => {
+    const c = circles(run(bubble()).svg)
+    expect(c).toHaveLength(3)
+    for (const a of c) {
+      expect(attr(a, 'fill')).toBe('#4472C4')
+      expect(attr(a, 'fill-opacity')).toBeUndefined()
+      expect(attr(a, 'stroke')).toBeUndefined()
+    }
+  })
+
+  test('fill alpha and the series outline are kept', () => {
+    const c = circles(run(bubble({ fill: { color: '#FF0000', alpha: 0.5 }, line: { color: '#000000' } })).svg)
+    for (const a of c) {
+      expect(attr(a, 'fill')).toBe('#FF0000')
+      expect(Number(attr(a, 'fill-opacity'))).toBeCloseTo(0.5, 3)
+      expect(attr(a, 'stroke')).toBe('#000000')
+      // an outline with no width is DrawingML's 0.75 pt, not a series line's 2.25 pt
+      expect(attr(a, 'stroke-width')).toBe('0.75')
+    }
+  })
+
+  test('the largest bubble (area-sized, scale 100) spans 0.245 × min(plot w, h)', () => {
+    const r = run(bubble(), 600, 300)
+    const p = plotOf(r)
+    const rs = circles(r.svg).map((a) => Number(attr(a, 'r')))
+    const maxD = 0.245 * Math.min(p.w, p.h)
+    expect(2 * rs[2]).toBeCloseTo(maxD, 1)
+    // area-proportional: size 40 vs 90 → radius ratio √(4/9)
+    expect(rs[1] / rs[2]).toBeCloseTo(Math.sqrt(40 / 90), 4)
+    // bubbleScale scales the diameter
+    const half = circles(run(bubble(undefined, { bubbleScale: 50 }), 600, 300).svg).map((a) => Number(attr(a, 'r')))
+    expect(half[2]).toBeCloseTo(rs[2] / 2, 2)
+  })
+})

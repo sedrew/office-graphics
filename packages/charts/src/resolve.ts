@@ -1068,6 +1068,8 @@ function resolvePlot(
 
   // scatter / bubble — series carry x/y[/size], not val
   if (plot.type !== 'scatter') return { plotKind: 'bar', series: [], categories: [] }
+  // a bubble's `a:ln` is a shape outline (0.75 pt default), not a series line
+  const bubble = plot.series.some((s) => s.size && s.size.length > 0)
   const series: ResolvedSeries[] = plot.series.map((s, i) => ({
     idx: s.idx ?? i,
     order: s.order ?? i,
@@ -1089,7 +1091,14 @@ function resolvePlot(
     size: s.size,
     smooth: s.smooth,
     marker: s.marker,
-    line: resolveLine(s.spPr?.line, seriesColor(theme, i), theme, SERIES_LINE_WIDTH),
+    line: resolveLine(s.spPr?.line, seriesColor(theme, i), theme, bubble ? 0.75 : SERIES_LINE_WIDTH),
+    ...(bubble
+      ? {
+          noFill: s.spPr?.fill === 'none' || undefined,
+          pointFills: pointFills(s.dPt, theme),
+          pointLines: pointLines(s.dPt, seriesColor(theme, i), theme),
+        }
+      : {}),
     dLbls: s.dLbls,
     labelRange: s.dataLabelsRange,
     trendline: s.trendline,

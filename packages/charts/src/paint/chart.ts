@@ -585,6 +585,14 @@ export function paintChart(model: ChartModel, surface: Surface, ctxIn: PaintCtx)
 
 // ── scatter / bubble ───────────────────────────────────────
 
+/**
+ * The largest bubble's diameter at `c:bubbleScale` 100, as a fraction of the
+ * shorter side of the plot (inner) box. Measured on a PowerPoint export
+ * (`cases/scatter/bubble`: 104 pt on a 425.6 pt-high plot → 0.245); Office's
+ * documentation says "about 25 %", LibreOffice uses exactly 0.25.
+ */
+export const BUBBLE_MAX_D = 0.245
+
 function paintScatter(
   model: ChartModel,
   surface: Surface,
@@ -627,7 +635,7 @@ function paintScatter(
   if (sc.bubble) {
     const sizes = model.series.flatMap((s) => s.size ?? []).filter((v) => Number.isFinite(v) && v > 0)
     const maxS = sizes.length ? Math.max(...sizes) : 1
-    const maxR = (Math.min(plot.w, plot.h) * 0.12 * sc.bubbleScale) / 100
+    const maxR = (Math.min(plot.w, plot.h) * BUBBLE_MAX_D * sc.bubbleScale) / 100 / 2
     sizeToR =
       sc.sizeRepresents === 'w'
         ? (v: number) => (Math.max(v, 0) / maxS) * maxR
@@ -652,6 +660,9 @@ function paintScatter(
       marker: resolveMarker(s, si, model.theme),
       connect,
       smooth,
+      bubble: sizeToR && s.size
+        ? { fill: s.noFill ? null : s.fill, line: s.line, pointFills: s.pointFills, pointLines: s.pointLines }
+        : undefined,
     }
   })
 
