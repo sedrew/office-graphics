@@ -30,6 +30,20 @@ export const FONT_FILES = (
 ).filter(existsSync)
 
 export const FONTS_PINNED = FONT_FILES.length > 0
+
+/**
+ * Families whose files exist only on some machines (macOS system fonts, a
+ * user-installed Roboto). A case whose `theme.fontFamily` is one of them can
+ * only reproduce its goldens where the file is installed — elsewhere (CI)
+ * text measures and rasterises differently. Unifont ships in `fixtures/`.
+ */
+const LOCAL_FAMILIES: Record<string, string[]> = { arial: MAC_ARIAL, roboto: ROBOTO }
+
+/** False when `family` is a machine-local family whose font file is missing here. */
+export function fontAvailable(family?: unknown): boolean {
+  const files = typeof family === 'string' ? LOCAL_FAMILIES[family.toLowerCase()] : undefined
+  return !files || existsSync(files[0])
+}
 export const DEFAULT_FONT_FAMILY = existsSync(UNIFONT_PATH) ? 'Unifont' : 'Arial'
 
 let registered = false
