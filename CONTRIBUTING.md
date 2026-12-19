@@ -84,27 +84,47 @@ One logical change per commit, conventional prefixes (`feat(charts): …`,
 
 `@office-graphics/core`, `@office-graphics/charts` and
 `@office-graphics/shapes` are versioned together (same version number);
-`parity-analyze` and `docs` are private.
+`parity-analyze` and `docs` are private. Releases are published by
+`.github/workflows/release.yml` when a `v<version>` tag is pushed: it checks
+that the tag equals the three package versions, runs typecheck, tests and the
+docs build, packs each package (`npm pack` → `prepack` builds `dist/` and
+swaps the manifest), checks the tarballs (`scripts/release-check.mjs`: version,
+`dist/`-only entry points, real `^<version>` instead of `workspace:^`, only
+`dist/` + README / LICENSE / CHANGELOG), then runs
+`npm publish <tarball> --provenance --access public` for core → charts →
+shapes, skipping a version that is already on the registry.
+
+### One-time setup
+
+1. On npmjs.com create the organisation **`office-graphics`** (free plan, public
+   packages).
+2. Trusted publishing (OIDC, no long-lived token): for each of
+   `@office-graphics/core`, `charts`, `shapes` → *Settings → Trusted
+   publishing → GitHub Actions*: owner `sedrew`, repository
+   `office-graphics`, workflow `release.yml`, environment `npm`.
+   npm offers this only for a package that already exists, so the very first
+   release needs a bootstrap: either add a granular automation token as the
+   repository secret `NPM_TOKEN` (publish rights on the scope) for the `v0.1.0`
+   run and delete it once trusted publishing is configured, or publish 0.1.0
+   by hand (`npm login`, then the *Pack* and *Publish* steps of the workflow
+   locally — without `--provenance`, which needs CI).
+3. Optionally protect the GitHub environment `npm` (required reviewers).
+
+### Each release
 
 1. Bump `version` in the three `packages/*/package.json` and move the
    `CHANGELOG.md` entries from "unreleased" to the version and date.
-2. Verify:
+2. Locally:
 
    ```sh
    bun install --frozen-lockfile
    bun run typecheck && bun run test && bun run docs:build
-   bun run build
-   for p in core charts shapes; do (cd packages/$p && bun pm pack --dry-run); done
+   mkdir -p .release && for p in core charts shapes; do (cd packages/$p && npm pack --pack-destination ../../.release); done
+   node scripts/release-check.mjs tarballs .release v<version>
    ```
 
-   Each tarball must hold only `dist/`, `README.md`, `LICENSE`,
-   `CHANGELOG.md` and `package.json`.
-3. Publish in dependency order (core → charts → shapes). `bun publish` and
-   `npm publish` both go through `prepack`, so either produces a `dist/`
-   manifest with real versions:
+3. Merge to `main`, then tag that commit and push the tag:
 
    ```sh
-   for p in core charts shapes; do (cd packages/$p && bun publish --access public); done
+   git tag v<version> && git push origin v<version>
    ```
-
-4. Tag the release (`v<version>`) and push the tag.

@@ -173,3 +173,6 @@ packages/shapes/SHAPES.md
 
 # pack-manifest.mjs backup (exists only while packing)
 .package.json.pack-backup
+
+# release workflow tarballs
+.release/

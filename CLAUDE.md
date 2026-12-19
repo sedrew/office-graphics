@@ -8,7 +8,7 @@ Monorepo (`bun`, `packages/{core,charts,shapes}`), published to npm as
 for tests, the docs site, scripts or `file:` consumers); `prepack` builds
 `dist/` and `scripts/pack-manifest.mjs` swaps in the `publishConfig` dist
 mapping + real versions for the tarball, `postpack` restores. Release steps
-and `file:` usage: `CONTRIBUTING.md`.
+and `file:` usage: `CONTRIBUTING.md`; publishing is `.github/workflows/release.yml` on a `v<version>` tag (`scripts/release-check.mjs` guards).
 
 - `core` — framework-agnostic math + geometry base, zero dependencies, renders
   nothing. Layers: `geometry/` (value→coordinate scales, bar/band subdivision,
