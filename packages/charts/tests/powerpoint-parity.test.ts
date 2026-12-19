@@ -116,3 +116,53 @@ describe('bubbles (PowerPoint: the series paint, no default outline, max diamete
     expect(half[2]).toBeCloseTo(rs[2] / 2, 2)
   })
 })
+
+describe('automatic markers follow c:idx across the chart (PowerPoint)', () => {
+  const marks = (svg: string) => layer(svg, 'marks')
+  /** The marker glyphs of each clip group (one per line series), as element names + fill. */
+  const glyphs = (svg: string) =>
+    marks(svg)
+      .split('<g clip-path=')
+      .slice(1)
+      .map((g) => [...g.matchAll(/<(rect|polygon|circle|path) ([^>]*?)\/?>/g)].filter((m) => !/fill="none"/.test(m[2])).map((m) => `${m[1]}:${attr(m[2], 'fill')}`))
+
+  test('combo: after one bar series the line series are idx 1 (square) and idx 2 (triangle), in their accents', () => {
+    const spec = {
+      categories: ['a', 'b'],
+      plotArea: {
+        plots: [
+          { type: 'bar', barDir: 'col', grouping: 'clustered', axIds: [0, 1], series: [{ tx: 'B', val: [1, 2] }] },
+          { type: 'line', grouping: 'standard', marker: true, axIds: [0, 1], series: [{ tx: 'L1', val: [1, 3] }, { tx: 'L2', val: [2, 1] }] },
+        ],
+        axes: [
+          { id: 0, kind: 'cat', axPos: 'b', crossAx: 1 },
+          { id: 1, kind: 'val', axPos: 'l', crossAx: 0 },
+        ],
+      },
+    } as ChartSpec
+    const g = glyphs(run(spec).svg)
+    // [bars], [L1 markers], [L2 markers]
+    expect(g[1]).toEqual(['rect:#ED7D31', 'rect:#ED7D31'])
+    expect(g[2]).toEqual(['polygon:#A5A5A5', 'polygon:#A5A5A5'])
+  })
+
+  test('an explicit c:idx picks the symbol and colour, not the position', () => {
+    const spec = cartesian({ type: 'line', grouping: 'standard', marker: true, series: [{ idx: 1, tx: 'L', val: [1, 2, 3] }] })
+    const g = glyphs(run(spec).svg)
+    expect(g[0]).toEqual(['rect:#ED7D31', 'rect:#ED7D31', 'rect:#ED7D31'])
+  })
+
+  test('a series line colour does not recolour the automatic marker (accent of c:idx)', () => {
+    const spec = cartesian({ type: 'line', grouping: 'standard', marker: true, series: [{ tx: 'L', val: [1, 2, 3], spPr: { line: { color: '#00B050' } } }] })
+    const m = marks(run(spec).svg)
+    expect(m).toContain('stroke="#00B050"')
+    const g = glyphs(run(spec).svg)
+    expect(g[0]).toEqual(['polygon:#4472C4', 'polygon:#4472C4', 'polygon:#4472C4'])
+  })
+
+  test('legend key: the same idx-keyed symbol', () => {
+    const spec = { ...cartesian({ type: 'line', grouping: 'standard', marker: true, series: [{ idx: 1, tx: 'L', val: [1, 2, 3] }] }), legend: { position: 'r' } } as ChartSpec
+    const leg = layer(run(spec).svg, 'legend')
+    expect(leg).toMatch(/<rect [^>]*fill="#ED7D31"/)
+  })
+})

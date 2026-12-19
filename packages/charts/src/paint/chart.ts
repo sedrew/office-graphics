@@ -54,7 +54,7 @@ import { DEFAULTS } from '../spec.js'
 import { autoMarker } from '../markers.js'
 import type { Pt } from 'core/geometry/types.js'
 import type { ChartTheme } from '../theme.js'
-import { resolveColor, hex } from '../theme.js'
+import { resolveColor, hex, seriesColor } from '../theme.js'
 import type { ResolvedSeries, ResolvedPlot } from '../resolve.js'
 import type { ResolvedValueAxis, ResolvedCategoryAxis } from '../resolve-axes.js'
 import type { LayoutDump } from '../debug.js'
@@ -1440,15 +1440,23 @@ function drawSeriesBarLabels(
 
 
 
-function resolveMarker(s: ResolvedSeries, si: number, theme: ChartTheme): MarkerStyle {
+/**
+ * A series' marker. PowerPoint's automatic marker is keyed by the series'
+ * `c:idx` across the whole chart (not its position within the plot): the
+ * symbol cycles diamond, square, triangle …, and with no marker `spPr` it is
+ * filled and outlined (0.75 pt) in the automatic colour of that `c:idx` (the
+ * accent), whatever colour the series' own line has.
+ */
+function resolveMarker(s: ResolvedSeries, _si: number, theme: ChartTheme): MarkerStyle {
   const m = s.marker
-  const fill = m?.fill && typeof m.fill === 'object' ? resolveColor(theme, m.fill.color) : s.color
+  const auto = seriesColor(theme, s.idx)
+  const fill = m?.fill && typeof m.fill === 'object' ? resolveColor(theme, m.fill.color) : auto
   return {
-    symbol: (m?.symbol as MarkerStyle['symbol']) ?? autoMarker(si),
+    symbol: (m?.symbol as MarkerStyle['symbol']) ?? autoMarker(s.idx),
     // PowerPoint's automatic marker: 7 pt, filled and outlined in the series colour
     size: m?.size ?? 7,
     fill,
-    line: { paint: { kind: 'solid', color: fill }, width: 0.75 },
+    line: m?.line ? (resolveLine(m.line, fill, theme, 0.75) ?? null) : { paint: { kind: 'solid', color: fill }, width: 0.75 },
   }
 }
 

@@ -499,9 +499,12 @@ export function resolveChart(
     for (const p of cartesian) {
       const cats = spec.categories ?? p.series[0]?.cat ?? p.series[0]?.val.map((_, i) => i + 1) ?? []
       const rs: ResolvedSeries[] = p.series.map((s, i) => {
-        const fallback = seriesColor(theme, colorIdx + i)
+        // `c:idx` is unique across the chart; PowerPoint keys the automatic
+        // colour (and marker) by it — absent, the running series number
+        const idx = s.idx ?? colorIdx + i
+        const fallback = seriesColor(theme, idx)
         return {
-          idx: s.idx ?? i,
+          idx,
           order: s.order ?? i,
           name: seriesName(s, i),
           ...seriesStyle(s, p.type, fallback, theme),
@@ -757,13 +760,14 @@ export function resolveChart(
               const showsMarker = sc
                 ? sc.style !== 'line' && sc.style !== 'smooth' && !sc.bubble
                 : plotKind === 'line' && (!!line?.marker || !!s.marker)
-              const symbol = showsMarker ? (s.marker?.symbol ?? autoMarker(i)) : 'none'
+              // the automatic marker follows `c:idx` (symbol and accent colour)
+              const symbol = showsMarker ? (s.marker?.symbol ?? autoMarker(s.idx)) : 'none'
               const sym =
                 symbol !== 'none'
                   ? {
                       symbol,
                       size: s.marker?.size ?? 7,
-                      fill: s.marker?.fill && typeof s.marker.fill === 'object' ? resolveColor(theme, s.marker.fill.color) : s.color,
+                      fill: s.marker?.fill && typeof s.marker.fill === 'object' ? resolveColor(theme, s.marker.fill.color) : seriesColor(theme, s.idx),
                     }
                   : undefined
               if (sc && !sc.bubble) {
@@ -1037,7 +1041,8 @@ function resolvePlot(
         idx: s.idx ?? i,
         order: s.order ?? i,
         name: seriesName(s, i),
-        ...seriesStyle(s, plot.type, seriesColor(theme, i), theme, plot.type === 'line' || (plot.type === 'radar' && plot.radarStyle !== 'filled')),
+        // the automatic colour follows `c:idx`, as in PowerPoint
+        ...seriesStyle(s, plot.type, seriesColor(theme, s.idx ?? i), theme, plot.type === 'line' || (plot.type === 'radar' && plot.radarStyle !== 'filled')),
         values: s.val,
         categories: s.cat ?? cats,
         smooth: s.smooth,
@@ -1070,7 +1075,7 @@ function resolvePlot(
   if (plot.type !== 'scatter') return { plotKind: 'bar', series: [], categories: [] }
   // a bubble's `a:ln` is a shape outline (0.75 pt default), not a series line
   const bubble = plot.series.some((s) => s.size && s.size.length > 0)
-  const series: ResolvedSeries[] = plot.series.map((s, i) => ({
+  const series: ResolvedSeries[] = plot.series.map((s, i, _a, auto = seriesColor(theme, s.idx ?? i)) => ({
     idx: s.idx ?? i,
     order: s.order ?? i,
     name:
@@ -1082,8 +1087,8 @@ function resolvePlot(
     color:
       s.spPr?.fill && typeof s.spPr.fill === 'object'
         ? resolveColor(theme, s.spPr.fill.color)
-        : seriesColor(theme, i),
-    fill: resolveFill(s.spPr?.fill, seriesColor(theme, i), theme),
+        : auto,
+    fill: resolveFill(s.spPr?.fill, auto, theme),
     values: [],
     categories: [],
     x: s.x,
@@ -1091,12 +1096,12 @@ function resolvePlot(
     size: s.size,
     smooth: s.smooth,
     marker: s.marker,
-    line: resolveLine(s.spPr?.line, seriesColor(theme, i), theme, bubble ? 0.75 : SERIES_LINE_WIDTH),
+    line: resolveLine(s.spPr?.line, auto, theme, bubble ? 0.75 : SERIES_LINE_WIDTH),
     ...(bubble
       ? {
           noFill: s.spPr?.fill === 'none' || undefined,
           pointFills: pointFills(s.dPt, theme),
-          pointLines: pointLines(s.dPt, seriesColor(theme, i), theme),
+          pointLines: pointLines(s.dPt, auto, theme),
         }
       : {}),
     dLbls: s.dLbls,
