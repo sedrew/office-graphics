@@ -4,11 +4,11 @@
 
 Monorepo (`bun`, `packages/{core,charts,shapes}`), published to npm as
 `@office-graphics/{core,charts,shapes}` (`dist/` only; `parity-analyze` and
-`docs` are private). Inside the repo the packages resolve to `src/` through the
-`@office-graphics/source` export condition (tsc `customConditions`,
-`source-conditions.ts` for vitest / vitepress, `bun --conditions=…` for
-scripts) — no build needed for tests or the docs site. Release steps:
-`CONTRIBUTING.md`.
+`docs` are private). In the repo `exports` point at `src/` (no build needed
+for tests, the docs site, scripts or `file:` consumers); `prepack` builds
+`dist/` and `scripts/pack-manifest.mjs` swaps in the `publishConfig` dist
+mapping + real versions for the tarball, `postpack` restores. Release steps
+and `file:` usage: `CONTRIBUTING.md`.
 
 - `core` — framework-agnostic math + geometry base, zero dependencies, renders
   nothing. Layers: `geometry/` (value→coordinate scales, bar/band subdivision,

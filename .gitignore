@@ -170,3 +170,6 @@ packages/shapes/SHAPES.md
 # scratch renders / exports dropped at the repo root while debugging
 /*.png
 /*.pdf
+
+# pack-manifest.mjs backup (exists only while packing)
+.package.json.pack-backup

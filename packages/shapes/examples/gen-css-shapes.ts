@@ -2,7 +2,7 @@
  * gen-css-shapes.ts — bake the Shape-IR → CSS output for the seed shapes into a
  * static gallery you can open in a browser.
  *
- *   bun --conditions=@office-graphics/source packages/shapes/examples/gen-css-shapes.ts   → css-shapes.html
+ *   bun packages/shapes/examples/gen-css-shapes.ts   → css-shapes.html
  */
 import { writeFileSync } from 'node:fs'
 import { shape, SHAPE_NAMES, type ShapeName } from '@office-graphics/core/shape/library.js'

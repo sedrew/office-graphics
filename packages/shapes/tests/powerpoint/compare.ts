@@ -2,8 +2,8 @@
  * compare.ts — our DrawingML export (`toDrawingML`) rendered by PowerPoint vs
  * our own SVG render, shape by shape.
  *
- *   bun --conditions=@office-graphics/source packages/shapes/tests/powerpoint/compare.ts build   # deck.json + ours/*.png
- *   bun --conditions=@office-graphics/source packages/shapes/tests/powerpoint/compare.ts score   # pages/*.png → diffs + results.json
+ *   bun packages/shapes/tests/powerpoint/compare.ts build   # deck.json + ours/*.png
+ *   bun packages/shapes/tests/powerpoint/compare.ts score   # pages/*.png → diffs + results.json
  *
  * `compare.sh` chains both around compare.py (pptx + PDF) and PowerPoint.
  * Unlike `reference.py` (PowerPoint's own preset, our renderer), this goes

@@ -68,9 +68,10 @@ bun run build       # core → charts → shapes, into packages/*/dist
 bun run docs:dev    # the playground site
 ```
 
-Inside the repo the packages resolve to their TypeScript source through the
-`@office-graphics/source` export condition, so tests, the docs site and
-scripts need no build; the published tarballs contain `dist/` only.
+Inside the repo each package's `exports` point at its TypeScript source
+(`src/`), so tests, the docs site, scripts and `file:` consumers need no
+build; packing swaps the manifest to `dist/`, which is all the published
+tarballs contain (see [CONTRIBUTING.md](CONTRIBUTING.md#developing-against-a-local-checkout-file)).
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the test corpus and the release
 process, [DECISIONS.md](DECISIONS.md) for the architecture decision log,
