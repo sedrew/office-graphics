@@ -78,11 +78,16 @@ export {
 export {
   resolvePreset,
   presetAdjToOoxml,
+  presetAdjFromOoxml,
+  presetGuideSlots,
+  HAND_BUILT_GUIDES,
   PRESET_NAMES,
   presetAngleSlots,
   adjFromDrawingMLAngles,
   adjToDrawingMLAngles,
   type AdjAngleOrigin,
+  type AdjGuideKind,
+  type PresetGuideSlot,
 } from 'core/shape/index.js'
 export { fromD } from 'core/path/index.js'
 export { toD } from 'core/path/to-d.js'
