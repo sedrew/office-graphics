@@ -1,8 +1,14 @@
 # Changelog — @office-graphics/core
 
-## 0.1.0 — unreleased
+## 0.1.1 — 2026-12-19
 
-First public release.
+First release published to npm. The package contents are those of 0.1.0
+below: 0.1.0 was tagged but never published, because its release run failed
+in CI (a charts golden test depended on a font installed only locally).
+
+## 0.1.0 — tagged, not published
+
+First public release (see 0.1.1).
 
 - `geometry` — scales (linear / log / band), bar / column subdivision, nice
   domains, tick lists, date slots, pie / doughnut / 3-D pie arcs, splines,

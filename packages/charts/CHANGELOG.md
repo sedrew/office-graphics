@@ -1,8 +1,17 @@
 # Changelog — @office-graphics/charts
 
-## 0.1.0 — unreleased
+## 0.1.1 — 2026-12-19
 
-First public release.
+First release published to npm. The package contents are those of 0.1.0
+below: 0.1.0 was tagged but never published, because its release run failed
+in CI (a charts golden test depended on a font installed only locally).
+
+- Tests: charts golden cases rendered with a font installed only locally
+  (Roboto, macOS Arial) are skipped where that font is missing.
+
+## 0.1.0 — tagged, not published
+
+First public release (see 0.1.1).
 
 - `renderChartSVG(spec, opts)` — `ChartSpec` (a mirror of the OOXML chart
   part) → self-contained SVG; `computeChartLayout(spec, opts)` → the layout as
