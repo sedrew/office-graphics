@@ -1129,7 +1129,9 @@ function drawColAreaPlot(
       fill: s.ownFill && (s.fill.kind !== 'solid' || s.fill.alpha != null) ? s.fill : undefined,
       smooth: false,
       alpha: stackedMode ? 1 : 0.75,
-      lineWidth: 1.5,
+      // PowerPoint: no `a:ln` → no outline; with one, the whole polygon is outlined
+      lineWidth: 0,
+      line: s.line,
     })
     if (stackedMode) prev = upper
   })
