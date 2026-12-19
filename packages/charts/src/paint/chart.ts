@@ -252,7 +252,7 @@ export function paintChart(model: ChartModel, surface: Surface, ctxIn: PaintCtx)
   const cSide = colValue && colCat ? categoryLabelSide(colCat, colValue) : 'b'
   const sideGutter = (l: { gutter: number; labelGutter: number } | null, side: string | null, want: string, dflt: string) =>
     !l ? 0 : side === want ? l.gutter : side === null && want === dflt ? l.gutter - l.labelGutter : 0
-  const carve = (caL: CategoryAxisLayout | null, withGutters = false) => partition({
+  const carve = (caL: CategoryAxisLayout | null, withGutters = false, noGutters = false) => partition({
     drawBox,
     borderWidth: borderW,
     padding: PAD + MARGIN,
@@ -263,7 +263,7 @@ export function paintChart(model: ChartModel, surface: Surface, ctxIn: PaintCtx)
         ? { size: EDGE + legendLayout.size + GAP - MARGIN, pos: lp === 'tr' ? 'r' : lp }
         : null,
     // a manual plot box owns its own placement — don't also reserve gutters
-    gutters: manual && !withGutters
+    gutters: noGutters || (manual && !withGutters)
       ? undefined
       : {
           left: Math.max(sideGutter(va, vSide, 'l', 'l') + (sy?.gutter ?? 0) + (cav?.gutter ?? 0), table ? tHead + 5.5 : 0),
@@ -428,7 +428,8 @@ export function paintChart(model: ChartModel, surface: Surface, ctxIn: PaintCtx)
 
   // ── scatter / bubble (two value axes) ──────────────────
   else if (model.axes.xy && model.scatter && sy && sx) {
-    paintScatter(model, surface, plotArea, sy, sx, ctx.measure)
+    // PowerPoint sizes bubbles off the plot area's OUTER box (axis labels included)
+    paintScatter(model, surface, plotArea, sy, sx, ctx.measure, manual ? plotArea : carve(ca, false, true).plotArea)
   }
 
   // ── 3-D columns and bars ────────────────────────────────
@@ -594,11 +595,16 @@ export function paintChart(model: ChartModel, surface: Surface, ctxIn: PaintCtx)
 // ── scatter / bubble ───────────────────────────────────────
 
 /**
- * The largest bubble's diameter at `c:bubbleScale` 100, as a fraction of the
- * shorter side of the plot (inner) box. Measured on a PowerPoint export
- * (`cases/scatter/bubble`: 104 pt on a 425.6 pt-high plot → 0.245); Office's
- * documentation says "about 25 %", LibreOffice uses exactly 0.25.
+ * The largest bubble's diameter at `c:bubbleScale` 100, pt: 3/13 of the
+ * shorter side of the plot area's OUTER box plus 12 pt. Measured through
+ * PowerPoint's object model (`Point.Width`, `PlotArea.Width / Height`) on
+ * wide, tall, square and narrow charts (diameters 39.2–78.5 pt, exact to
+ * 0.01 pt) and on the `scatter/bubble` reference (title + legend: 104.3 pt).
  */
+export function bubbleMaxDiameter(outer: Box): number {
+  return (3 / 13) * (Math.min(outer.w, outer.h) + 12)
+}
+/** @deprecated The old fit (0.245 × the inner plot's shorter side); see {@link bubbleMaxDiameter}. */
 export const BUBBLE_MAX_D = 0.245
 
 function paintScatter(
@@ -608,6 +614,8 @@ function paintScatter(
   syLayout: ValueAxisLayout,
   sxLayout: ReturnType<typeof layoutValueAxisH>,
   measure: MeasureText,
+  /** The plot area's outer box (inner plot + axis label gutters). */
+  outer: Box = plot,
 ): void {
   const { x: xAxis, y: yAxis } = model.axes.xy!
   const sc = model.scatter!
@@ -643,7 +651,7 @@ function paintScatter(
   if (sc.bubble) {
     const sizes = model.series.flatMap((s) => s.size ?? []).filter((v) => Number.isFinite(v) && v > 0)
     const maxS = sizes.length ? Math.max(...sizes) : 1
-    const maxR = (Math.min(plot.w, plot.h) * BUBBLE_MAX_D * sc.bubbleScale) / 100 / 2
+    const maxR = (bubbleMaxDiameter(outer) * sc.bubbleScale) / 100 / 2
     sizeToR =
       sc.sizeRepresents === 'w'
         ? (v: number) => (Math.max(v, 0) / maxS) * maxR

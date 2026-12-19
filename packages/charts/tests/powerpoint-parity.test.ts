@@ -61,7 +61,7 @@ describe('area outline (PowerPoint: none without a:ln, the whole polygon with on
   })
 })
 
-describe('bubbles (PowerPoint: the series paint, no default outline, max diameter ≈ 0.245 × the plot’s shorter side)', () => {
+describe('bubbles (PowerPoint: the series paint, no default outline, max diameter 3/13 × (outer plot’s shorter side + 12))', () => {
   const bubble = (spPr?: Record<string, unknown>, extra: Record<string, unknown> = {}): ChartSpec =>
     ({
       plotArea: {
@@ -80,7 +80,6 @@ describe('bubbles (PowerPoint: the series paint, no default outline, max diamete
       },
     }) as ChartSpec
   const circles = (svg: string) => [...layer(svg, 'marks').matchAll(/<circle ([^>]*?)\/?>/g)].map((m) => m[1])
-  const plotOf = (r: ReturnType<typeof run>) => r.layout!.plotArea!
 
   test('default: filled with the series colour, opaque, no outline', () => {
     const c = circles(run(bubble()).svg)
@@ -103,15 +102,21 @@ describe('bubbles (PowerPoint: the series paint, no default outline, max diamete
     }
   })
 
-  test('the largest bubble (area-sized, scale 100) spans 0.245 × min(plot w, h)', () => {
-    const r = run(bubble(), 600, 300)
-    const p = plotOf(r)
-    const rs = circles(r.svg).map((a) => Number(attr(a, 'r')))
-    const maxD = 0.245 * Math.min(p.w, p.h)
-    expect(2 * rs[2]).toBeCloseTo(maxD, 1)
-    // area-proportional: size 40 vs 90 → radius ratio √(4/9)
+  test('the largest bubble: PowerPoint diameters (object model, sizes 10/40/90, no title / legend)', () => {
+    // chart w × h → Point.Width of the three bubbles, measured in PowerPoint
+    const measured: [number, number, number[]][] = [
+      [600, 250, [18.46, 36.92, 55.38]],
+      [250, 380, [18.46, 36.92, 55.38]],
+      [350, 350, [26.15, 52.31, 78.46]],
+      [180, 380, [13.08, 26.15, 39.23]],
+    ]
+    for (const [w, h, ds] of measured) {
+      const rs = circles(run(bubble(), w, h).svg).map((a) => 2 * Number(attr(a, 'r')))
+      rs.forEach((d, k) => expect(d, `${w}×${h} #${k}`).toBeCloseTo(ds[k], 1))
+    }
+    // area-proportional, and bubbleScale scales the diameter
+    const rs = circles(run(bubble(), 600, 300).svg).map((a) => Number(attr(a, 'r')))
     expect(rs[1] / rs[2]).toBeCloseTo(Math.sqrt(40 / 90), 4)
-    // bubbleScale scales the diameter
     const half = circles(run(bubble(undefined, { bubbleScale: 50 }), 600, 300).svg).map((a) => Number(attr(a, 'r')))
     expect(half[2]).toBeCloseTo(rs[2] / 2, 2)
   })
