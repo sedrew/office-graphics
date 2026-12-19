@@ -4,9 +4,10 @@
  *
  * Bars: `outEnd` (default for clustered) sits just past the bar end; `ctr`
  * (default for stacked) is centered in the segment; `inEnd` hugs the inside of
- * the bar end. Labels outside the plot box are dropped. Points: `t` / `b` /
- * `l` / `r` (default) beside the marker, `ctr` on it. A label turned by
- * `rotation` is placed by its rotated box.
+ * the bar end — a label longer than its bar starts at the base instead and
+ * runs out past the end (PowerPoint). Labels outside the plot box are
+ * dropped. Points: `t` / `b` / `l` / `r` (default) beside the marker, `ctr`
+ * on it. A label turned by `rotation` is placed by its rotated box.
  *
  * Then, per label (measured on PowerPoint 16.93, `tests/three-d` sets
  * `labels2` / `labels3h`): `offset` moves it off its spot (`manualLayout`);
@@ -112,7 +113,10 @@ export function drawBarLabels(surface: Surface, inp: BarLabelsInput): BarLabelBo
           y = (top + bottom) / 2 - m.h / 2
           break
         case 'inEnd':
-          y = r.negative ? bottom - m.h - GAP : top + GAP
+          // longer than the bar: PowerPoint starts it at the base (inside it)
+          // and lets it run out past the end, never past the base onto the axis
+          if (m.h + 2 * GAP > r.h) y = r.negative ? top + GAP : bottom - m.h - GAP
+          else y = r.negative ? bottom - m.h - GAP : top + GAP
           break
         case 'inBase':
           y = r.negative ? top + GAP : bottom - m.h - GAP
@@ -129,7 +133,9 @@ export function drawBarLabels(surface: Surface, inp: BarLabelsInput): BarLabelBo
           x = r.x + r.w / 2 - m.w / 2
           break
         case 'inEnd':
-          x = r.negative ? end + GAP : end - m.w - GAP
+          // longer than the bar: from the base, out past the end (PowerPoint)
+          if (m.w + 2 * GAP > r.w) x = r.negative ? base - m.w - GAP : base + GAP
+          else x = r.negative ? end + GAP : end - m.w - GAP
           break
         case 'inBase':
           x = r.negative ? base - m.w - GAP : base + GAP

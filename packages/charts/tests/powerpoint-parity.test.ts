@@ -285,3 +285,54 @@ describe('legend keys (PowerPoint: sharp squares in the series paint; lines with
     expect(Number(attr(c[0].a, 'fill-opacity'))).toBeCloseTo(0.5, 3)
   })
 })
+
+describe('inEnd label longer than its bar (PowerPoint: from the base, out past the end)', () => {
+  const bars = (barDir: 'bar' | 'col', vals: number[]) =>
+    ({
+      categories: vals.map((_, i) => `c${i}`),
+      plotArea: {
+        plots: [
+          {
+            type: 'bar',
+            barDir,
+            grouping: 'clustered',
+            gapWidth: 40,
+            axIds: [0, 1],
+            dLbls: { showVal: true, position: 'inEnd', numFmt: { formatCode: '0%' } },
+            series: [{ tx: 'S', val: vals }],
+          },
+        ],
+        axes: [
+          { id: 0, kind: 'cat', axPos: barDir === 'bar' ? 'l' : 'b', crossAx: 1 },
+          { id: 1, kind: 'val', axPos: barDir === 'bar' ? 'b' : 'l', crossAx: 0, delete: true },
+        ],
+      },
+    }) as ChartSpec
+  const GAP = 2
+  /** The layout dump rounds rects to whole points. */
+  const near = (a: number, b: number) => expect(Math.abs(a - b)).toBeLessThanOrEqual(1)
+
+  test('horizontal: a 2 % bar shorter than "2%" keeps the label from its base outward; long bars hug the end', () => {
+    const r = run(bars('bar', [0.82, 0.74, 0.61, 0.47, 0.02]), 288, 150)
+    const bar = (c: number) => r.layout!.bars!.find((b) => b.category === c)!.rect
+    const lbl = (c: number) => r.layout!.labels!.find((l) => l.category === c)!.rect
+    const [bx, , bw] = bar(4)
+    const [lx, , lw] = lbl(4)
+    expect(lw + 2 * GAP).toBeGreaterThan(bw) // the case: the label is longer than the bar
+    near(lx, bx + GAP) // starts inside the base …
+    expect(lx + lw).toBeGreaterThan(bx + bw) // … and runs out past the end
+    // a long bar: right-aligned inside its end
+    const [b0x, , b0w] = bar(0)
+    const [l0x, , l0w] = lbl(0)
+    near(l0x + l0w, b0x + b0w - GAP)
+  })
+
+  test('columns: a short column keeps its label from the base upward', () => {
+    const r = run(bars('col', [0.82, 0.01]), 288, 150)
+    const [, by, , bh] = r.layout!.bars!.find((b) => b.category === 1)!.rect
+    const [, ly, , lh] = r.layout!.labels!.find((l) => l.category === 1)!.rect
+    expect(lh + 2 * GAP).toBeGreaterThan(bh)
+    near(ly + lh, by + bh - GAP) // its bottom just inside the base
+    expect(ly).toBeLessThan(by) // its top past the column's end
+  })
+})
