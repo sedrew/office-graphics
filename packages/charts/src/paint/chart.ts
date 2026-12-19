@@ -415,9 +415,9 @@ export function paintChart(model: ChartModel, surface: Surface, ctxIn: PaintCtx)
           : drawPie(model, surface, plotArea, ctx.measure, {
                 wrap: labelWrap,
                 chart: chartSize,
-                // an automatic plot: an exploded pie keeps its size (PowerPoint); a
-                // manual one (`c:plotArea/c:layout`) fits the pulled-out slices in
-                bounds: model.plotAreaLayout ? undefined : labelBounds,
+                // pulled-out slices stay inside the chart (PowerPoint), automatic
+                // or manual (`c:plotArea/c:layout`) plot alike
+                bounds: labelBounds,
               }),
     )
   }

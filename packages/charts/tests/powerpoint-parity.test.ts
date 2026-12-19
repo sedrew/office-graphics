@@ -371,7 +371,7 @@ describe('inEnd label longer than its bar (PowerPoint: from the base, out past t
   })
 })
 
-describe('exploded pie (PowerPoint: the pie keeps its size, the slice moves explosion × R out)', () => {
+describe('exploded pie (PowerPoint: a point explosion keeps the size and stops at the chart edge; a series one shrinks the pie)', () => {
   const pie = (explosion?: number, layout?: Record<string, number>): ChartSpec =>
     ({
       title: { text: 'Share' },
@@ -393,19 +393,53 @@ describe('exploded pie (PowerPoint: the pie keeps its size, the slice moves expl
     expect(blown).toBeCloseTo(plain, 3)
   })
 
-  test('automatic plot: an explosion that would leave the chart shrinks the pie just enough', () => {
-    const plain = radius(run(pie(), W, H).svg)
-    const blown = radius(run(pie(300), W, H).svg)
-    expect(blown).toBeLessThan(plain)
-    // …but less than the blanket ÷ (1 + explosion)
-    expect(blown).toBeGreaterThan(plain / 4)
+  /** Each slice's [apex x, apex y] (pie paths start at their apex). */
+  const apexes = (svg: string) => [...layer(svg, 'marks').matchAll(/<path d="M([-\d.]+) ([-\d.]+) L/g)].map((m) => [Number(m[1]), Number(m[2])])
+  const spec = (ser: Record<string, unknown>, layout?: Record<string, number>): ChartSpec =>
+    ({
+      categories: ['a', 'b', 'c'],
+      plotArea: { ...(layout ? { layout } : {}), plots: [{ type: 'pie', varyColors: true, series: [{ tx: 'S', val: [12, 58, 30], ...ser }] }] },
+    }) as ChartSpec
+  // PowerPoint 16.x, 360 × 270 chart, no title / legend: R = 124 at (180, 135);
+  // the 30 % slice's bisector points (−0.809, −0.588)
+  const offset = (svg: string, i: number) => {
+    const [x, y] = apexes(svg)[i]
+    return Math.hypot(x - 180, y - 135)
+  }
+
+  test.each([
+    // [dPt explosion %, PowerPoint's offset of the 30 % slice / R]
+    [5, 0.05],
+    [100, 0.15],
+    [200, 0.15],
+    [400, 0.15],
+  ])('a point explosion keeps R and stops at the chart edge: %i %%', (e, ppt) => {
+    const svg = run(spec({ dPt: [{ idx: 2, explosion: e }] }), 360, 270).svg
+    expect(radius(svg)).toBeCloseTo(124, 3)
+    expect(offset(svg, 2) / 124).toBeCloseTo(ppt, 4)
   })
 
-  test('manual plot layout: the pulled-out slice is fitted in (÷ (1 + explosion))', () => {
-    const layout = { x: 0.1, y: 0.2, w: 0.5, h: 0.7 }
-    const plain = radius(run(pie(undefined, layout), W, H).svg)
-    const blown = radius(run(pie(8, layout), W, H).svg)
-    expect(blown).toBeCloseTo(plain / 1.08, 2)
+  test('20 % on every point: each cut to the whole percent that fits (PowerPoint: 9 / 10 / 15 %)', () => {
+    const svg = run(spec({ dPt: [0, 1, 2].map((idx) => ({ idx, explosion: 20 })) }), 360, 270).svg
+    expect(radius(svg)).toBeCloseTo(124, 3)
+    expect([0, 1, 2].map((i) => Math.round((offset(svg, i) / 124) * 1000) / 1000)).toEqual([0.09, 0.1, 0.15])
+  })
+
+  test('a series explosion shrinks the pie by 1 + e (PowerPoint: 25 % → R 99.2, 100 % → 62)', () => {
+    expect(radius(run(spec({ explosion: 25 }), 360, 270).svg)).toBeCloseTo(99.2, 3)
+    expect(radius(run(spec({ explosion: 100 }), 360, 270).svg)).toBeCloseTo(62, 3)
+    // a point's own explosion over it keeps that size (PowerPoint: s20 + p60 → R 103.33)
+    expect(radius(run(spec({ explosion: 20, dPt: [{ idx: 2, explosion: 60 }] }), 360, 270).svg)).toBeCloseTo(124 / 1.2, 2)
+  })
+
+  test('manual plot layout: same rules (PowerPoint: series 30 % → R ÷ 1.3; point 100 % → 85 %)', () => {
+    const layout = { x: 0.2, y: 0.1, w: 0.5, h: 0.8 }
+    expect(radius(run(spec({}, layout), 360, 270).svg)).toBeCloseTo(90, 3)
+    expect(radius(run(spec({ explosion: 30 }, layout), 360, 270).svg)).toBeCloseTo(90 / 1.3, 3)
+    const svg = run(spec({ dPt: [{ idx: 2, explosion: 100 }] }, layout), 360, 270).svg
+    expect(radius(svg)).toBeCloseTo(90, 3)
+    const [x, y] = apexes(svg)[2]
+    expect(Math.hypot(x - 162, y - 135) / 90).toBeCloseTo(0.85, 4)
   })
 })
 

@@ -209,6 +209,8 @@ export interface ChartModel {
     varyColors: boolean
     /** Per-ring, per-slice pull-out fraction (0..1). `explodeByRing[ring][cat]`. */
     explodeByRing: number[][]
+    /** Per-ring `c:ser/c:explosion` fraction alone (it shrinks the pie by 1 + the largest). */
+    seriesExplodeByRing?: number[]
     dLbls: DataLabels | null
     /** Rendered text for the doughnut hole. */
     centerText: { runs: TextRunLike[] } | null
@@ -682,6 +684,7 @@ export function resolveChart(
         // a point's own `dPt/c:explosion` wins; otherwise it inherits `c:ser/c:explosion`
         categories.map((_, i) => (rs.dPt?.find((d) => d.idx === i)?.explosion ?? rs.explosion ?? 0) / 100),
       ),
+      seriesExplodeByRing: rings.map((rs) => (rs.explosion ?? 0) / 100),
       dLbls: plot.dLbls ?? rings[rings.length - 1]?.dLbls ?? null,
       centerText:
         plot.type === 'doughnut' && plot.centerText

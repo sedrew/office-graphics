@@ -38,9 +38,8 @@ export interface PieOpts {
   /** The chart's size, pt — `manualLayout` / `c15:layout` fractions are of it. */
   chart?: { w: number; h: number }
   /**
-   * The chart's drawing box. Given, an exploded pie keeps its full size (as
-   * PowerPoint does) and only shrinks as far as needed to keep the pulled-out
-   * slices inside this box; absent, it shrinks by 1 + the widest explosion.
+   * The chart's drawing box: pulled-out slices are held inside it (each
+   * explosion cut to the largest whole percent that fits, as PowerPoint does).
    */
   bounds?: Box
 }
@@ -93,35 +92,23 @@ export function drawPie(model: ChartModel, surface: Surface, plot: Box, measure:
   })
   const showLabels = labelItems.some((x) => x != null)
   const labelFontSize = (labels && dlFont(labels, model.theme).fontSize) ?? DEFAULTS.labelFontSize
-  // the widest explosion pulls the ring (and its labels) outward too
-  const maxExplode = pie.explodeByRing.reduce(
-    (mx, ring) => Math.max(mx, ...ring, 0),
-    0,
-  )
-
   const half = Math.min(plot.w, plot.h) / 2
   // the pie fills its (square) plot area exactly — `paintChart` already shrank
   // that square when data labels need room around it
   const margin = 0
   const cx = plot.x + plot.w / 2
   const cy = plot.y + plot.h / 2
-  // PowerPoint does not shrink the pie for an explosion — the slice moves
-  // `explosion × R` out past the square (measured: R ≈ 1.08 × ours at 8 %) —
-  // unless it would leave the chart
-  let outerR = (half - margin) / (1 + maxExplode)
-  if (maxExplode > 0 && opts.bounds) {
-    const b = opts.bounds
-    const reach = explodedReach(rings, pie.holeSize, pie.firstSliceAng, pie.explodeByRing)
-    outerR = Math.min(
-      half - margin,
-      (cx - b.x) / reach.l,
-      (b.x + b.w - cx) / reach.r,
-      (cy - b.y) / reach.t,
-      (b.y + b.h - cy) / reach.b,
-    )
-  }
+  // PowerPoint 16.x: a series' own `c:explosion` shrinks the pie by 1 + that
+  // explosion (automatic or manual layout); a point's `dPt` explosion keeps
+  // the size and is cut to the largest whole percent at which the pulled-out
+  // slice stays inside the chart (`fitExplosions`)
+  const seriesExplode = Math.max(0, ...(pie.seriesExplodeByRing ?? []))
+  const outerR = (half - margin) / (1 + seriesExplode)
   if (outerR <= 0) return
   const holeR = pie.holeSize > 0 ? (outerR * pie.holeSize) / 100 : 0
+  const explodeByRing = opts.bounds
+    ? fitExplosions(rings, pie.holeSize, pie.firstSliceAng, pie.explodeByRing, cx, cy, outerR, opts.bounds)
+    : pie.explodeByRing
   const bandW = (outerR - holeR) / rings.length
 
   rings.forEach((ring, ri) => {
@@ -135,7 +122,7 @@ export function drawPie(model: ChartModel, surface: Surface, plot: Box, measure:
       outerR: ringOuter,
       innerR: ringInner,
       startAngle: pie.firstSliceAng,
-      explode: pie.explodeByRing[ri],
+      explode: explodeByRing[ri],
     })
     // slice outline: the series' `spPr.line` (`'none'` → no separator), else a thin white one
     const stroke = ring.line === null ? undefined : (ring.line ?? SEPARATOR)
@@ -172,7 +159,7 @@ export function drawPie(model: ChartModel, surface: Surface, plot: Box, measure:
         cx,
         cy,
         ringOuter,
-        explode: pie.explodeByRing[ri] ?? [],
+        explode: explodeByRing[ri] ?? [],
         // outside labels may use the ring `paintChart` left around the
         // shrunk plot square (side / 1.15 → 7.5 % on every side)
         top: plot.y - plot.h * 0.075 + 1,
@@ -300,44 +287,50 @@ function drawOuterLabels(
 }
 
 /**
- * How far an exploded pie / doughnut reaches from its centre in each
- * direction, in multiples of its radius (≥ 1: the unexploded circle): every
- * pulled-out slice's own outline — its apex and outer arc, moved out by its
- * explosion.
+ * Each pulled-out slice's explosion as PowerPoint draws it: the largest whole
+ * percent, up to its own, at which the slice — apex and outer arc, moved out
+ * along its bisector by explosion × its ring's outer radius — stays inside
+ * `b` (PowerPoint 16.x: 100 / 200 / 400 % on one slice all stop at 15 %
+ * against the chart's top edge; 20 % on every slice gives 9 / 10 / 15 %).
  */
-function explodedReach(
+function fitExplosions(
   rings: { values: (number | null)[] }[],
   holeSize: number,
   firstSliceAng: number,
   explodeByRing: number[][],
-): { l: number; r: number; t: number; b: number } {
-  let l = 1
-  let r = 1
-  let t = 1
-  let b = 1
+  cx: number,
+  cy: number,
+  R: number,
+  b: Box,
+): number[][] {
   const hole = holeSize > 0 ? holeSize / 100 : 0
   const band = (1 - hole) / Math.max(1, rings.length)
-  rings.forEach((ring, ri) => {
-    const f = hole + (ri + 1) * band // the ring's outer radius, × R
+  const EPS = 1e-6
+  return rings.map((ring, ri) => {
     const explode = explodeByRing[ri] ?? []
-    if (!explode.some((e) => e > 0)) return
+    if (!explode.some((e) => e > 0)) return explode
+    const f = (hole + (ri + 1) * band) * R // the ring's outer radius
     const vals = ring.values.map((v) => (v == null || !Number.isFinite(v) ? 0 : v))
-    for (const sl of pieSlices({ values: vals, cx: 0, cy: 0, outerR: f, startAngle: firstSliceAng, explode })) {
+    const out = explode.slice()
+    for (const sl of pieSlices({ values: vals, cx: 0, cy: 0, outerR: f, startAngle: firstSliceAng })) {
       const e = explode[sl.index] ?? 0
       if (!(e > 0)) continue
-      const ox = e * f * Math.sin(sl.midAngle)
-      const oy = -e * f * Math.cos(sl.midAngle)
       // the arc's ends and every axis extreme (0, 90, 180, 270°) it passes
       const angles = [sl.startAngle, sl.endAngle]
       for (let k = Math.ceil(sl.startAngle / (Math.PI / 2)); k * (Math.PI / 2) <= sl.endAngle; k++) angles.push(k * (Math.PI / 2))
-      const pts = [{ x: ox, y: oy }, ...angles.map((a) => ({ x: ox + f * Math.sin(a), y: oy - f * Math.cos(a) }))]
-      for (const p of pts) {
-        r = Math.max(r, p.x)
-        l = Math.max(l, -p.x)
-        b = Math.max(b, p.y)
-        t = Math.max(t, -p.y)
+      const pts = [{ x: 0, y: 0 }, ...angles.map((a) => ({ x: f * Math.sin(a), y: -f * Math.cos(a) }))]
+      const fits = (p: number) => {
+        const ox = cx + p * f * Math.sin(sl.midAngle)
+        const oy = cy - p * f * Math.cos(sl.midAngle)
+        return pts.every(
+          (q) => ox + q.x >= b.x - EPS && ox + q.x <= b.x + b.w + EPS && oy + q.y >= b.y - EPS && oy + q.y <= b.y + b.h + EPS,
+        )
       }
+      if (fits(e)) continue
+      let pct = Math.floor(e * 100 + EPS)
+      while (pct > 0 && !fits(pct / 100)) pct--
+      out[sl.index] = pct / 100
     }
+    return out
   })
-  return { l, r, t, b }
 }
