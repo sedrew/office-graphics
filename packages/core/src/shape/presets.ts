@@ -3005,8 +3005,45 @@ export const DEF_DRIVEN: ReadonlySet<PresetName> = new Set<PresetName>([
  */
 type AdjKind = 'frac' | 'ang' | 'half' | 'hole' | 'minus1'
 
-function adjToRaw(kind: AdjKind, v: number): number {
+/**
+ * How a public `adj[]` slot maps onto its DrawingML adjust guide: the five
+ * kinds above, plus `deg` — an angle already in DrawingML degrees (0 = 3
+ * o'clock, clockwise), stored ×60000 (the polar-handle angles of the presets
+ * evaluated from their ECMA-376 definition).
+ */
+export type AdjGuideKind = AdjKind | 'deg'
+
+/** One public `adj[]` slot of a preset: the `a:avLst` guide it writes and how. */
+export interface PresetGuideSlot {
+  /** Index in the public `adj[]`. */
+  slot: number
+  /** The adjust guide's name (`a:avLst/a:gd/@name`). */
+  guide: string
+  kind: AdjGuideKind
+}
+
+/** Raw guide value (OOXML units) → the public `adj[]` value of a slot of `kind` (the inverse of `adjToRaw`). */
+function rawToAdj(kind: AdjGuideKind, raw: number): number {
   switch (kind) {
+    case 'deg':
+      return raw / 60000
+    case 'ang':
+      return (((raw / 60000 + 90) % 360) + 360) % 360
+    case 'half':
+      return (raw * 2) / 100000
+    case 'hole':
+      return 1 - (raw * 2) / 100000
+    case 'minus1':
+      return raw / 100000 + 1
+    default:
+      return raw / 100000
+  }
+}
+
+function adjToRaw(kind: AdjGuideKind, v: number): number {
+  switch (kind) {
+    case 'deg':
+      return v * 60000
     case 'ang':
       return ((((v - 90) % 360) + 360) % 360) * 60000
     case 'half':
@@ -3045,6 +3082,43 @@ export function presetAdjToOoxml(name: string, adj: readonly (number | null | un
   const def = (PRESET_DEFS as Record<string, (typeof PRESET_DEFS)[PresetName] | undefined>)[name]
   const all = { ...(def ? presetDefDefaults(def) : HAND_BUILT_AV[name]), ...raw }
   return Object.fromEntries(Object.entries(all).map(([k, v]) => [k, Math.round(v)]))
+}
+
+/**
+ * The public `adj[]` slots of `name` and the `a:avLst` guides they write, in
+ * slot order — `HAND_BUILT_GUIDES` for a hand-built preset, the definition's
+ * `avLst` for one evaluated from ECMA-376. Hidden guides no slot drives
+ * (`hexagon`'s `vf`, `star5`'s `hf` / `vf`) are not listed. `undefined` for a
+ * name without a known mapping.
+ */
+export function presetGuideSlots(name: string): PresetGuideSlot[] | undefined {
+  const def = (PRESET_DEFS as Record<string, (typeof PRESET_DEFS)[PresetName] | undefined>)[name]
+  if (!def) return HAND_BUILT_GUIDES[name]?.map(([guide, kind], slot) => ({ slot, guide, kind }))
+  const angular = new Set(def.ah.map((a) => (a.kind === 'polar' ? a.gdRefAng : undefined)))
+  return def.av.map((g, slot) => ({
+    slot,
+    guide: g.name,
+    kind: angular.has(g.name) ? ('deg' as const) : (DEF_ADJ_KIND[name as PresetName]?.[slot] ?? 'frac'),
+  }))
+}
+
+/**
+ * The inverse of {@link presetAdjToOoxml}: a preset's adjust guides by name,
+ * raw OOXML units (what `a:avLst/a:gd/@fmla="val …"` holds) → its public
+ * `adj[]` (0..1 fractions; degrees for angle slots — `presetAngleSlots`).
+ * A slot whose guide is absent is `undefined` (the preset's default); guides
+ * no slot drives are ignored. `undefined` for a name without a known mapping.
+ */
+export function presetAdjFromOoxml(name: string, guides: Readonly<Record<string, number>>): (number | undefined)[] | undefined {
+  const slots = presetGuideSlots(name)
+  if (!slots) return undefined
+  const out: (number | undefined)[] = slots.map(({ guide, kind }) => {
+    const raw = guides[guide]
+    return raw == null || !Number.isFinite(raw) ? undefined : rawToAdj(kind, raw)
+  })
+  // trailing defaults carry nothing
+  while (out.length && out[out.length - 1] === undefined) out.pop()
+  return out
 }
 
 /**
@@ -3110,7 +3184,7 @@ const starGuides: [string, AdjKind][] = [['adj', 'half']]
  * conversion. Our alias presets (`snipRect`, `cube2`, `arc2`) use the guides
  * of the DrawingML preset they are written as (`octagon`, `cube`, `arc`).
  */
-const HAND_BUILT_GUIDES: Record<string, [string, AdjKind][]> = {
+export const HAND_BUILT_GUIDES: Readonly<Record<string, readonly (readonly [guide: string, kind: AdjGuideKind])[]>> = {
   // rect family: corner guides as fractions of the short side
   roundRect: frac('adj'),
   round1Rect: frac('adj'),

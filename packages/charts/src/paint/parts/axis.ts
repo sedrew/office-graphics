@@ -16,6 +16,7 @@ import type { Surface, TextRunLike } from '../../surface/types.js'
 import { DEFAULTS } from '../../spec.js'
 import type { ResolvedCategoryAxis, ResolvedValueAxis } from '../../resolve-axes.js'
 import { rotatedExtent, rotatedOrigin } from './rotated.js'
+import { fontMetrics, labelUnit, titleLine } from '../../font-metrics.js'
 
 const TICK = 4
 /** Minor tick length (measured 0.64 × the major tick). */
@@ -25,21 +26,26 @@ const LABEL_GAP = 3
 // 1.8 × fs deep, each outer level adds 1.6 × fs
 const LEVEL_ROW0 = 1.8
 const LEVEL_PITCH = 1.6
-// Gutter metrics measured on PowerPoint 16.93 (`tests/layout`, 12 pt labels):
-// Gutter metrics measured on PowerPoint 16.93 over label sizes 8–24 pt
-// (`tests/layout/gen-probe.py`):
-//   gutter = label extent + (19/24·fs − 4.5), where a horizontal label's extent
-//   is 19/24·fs and a vertical-axis label's is its measured width;
-//   a titled axis adds 6 pt and then a title band of 1.3·titleSize + 3 pt.
-const LABEL_LINE = 19 / 24
-const labelPad = (fs: number) => LABEL_LINE * fs - 4.5
+// Gutter metrics measured on PowerPoint 16.x (`tests/layout`, label sizes 8–24
+// pt, Unifont; then Calibri / Aptos / Arial / Times New Roman):
+//   gutter = label extent + (u·fs − 4.5), where u = 5/6·ascent + 1/2·descent
+//   of the label font (`font-metrics.ts`; Unifont 19/24), a horizontal label's
+//   extent is u·fs and a vertical-axis label's is its measured width;
+//   a titled axis adds 6 pt and then a title band (one title line + 3 pt).
+const labelLine = (fs: number, family?: string) => labelUnit(family) * fs
+const labelPad = (fs: number, family?: string) => labelUnit(family) * fs - 4.5
 const TITLED_PAD = 6
 
-/** Thickness of a title band (chart title, axis title) for a font size, pt. */
-export function titleBand(fontSize: number): number {
-  return 1.3 * fontSize + 3
+/**
+ * Thickness of a title band (chart title, axis title) for a font size, pt:
+ * one title line (`titleLine`: ascent + descent + line gap; Unifont 1.3 em)
+ * + 3 pt.
+ */
+export function titleBand(fontSize: number, fontFamily?: string): number {
+  return titleLine(fontFamily) * fontSize + 3
 }
 const runSize = (runs: readonly TextRunLike[], fallback: number) => runs[0]?.fontSize ?? fallback
+const runBand = (runs: readonly TextRunLike[], fallback: number) => titleBand(runSize(runs, fallback), runs[0]?.fontFamily)
 
 function axisFont(theme: ChartTheme): Omit<TextRunLike, 'text'> {
   return { fontFamily: theme.fontFamily, fontSize: (theme.fontSize ?? DEFAULTS.axisFontSize), color: theme.fontColor }
@@ -101,21 +107,21 @@ export function layoutValueAxis(
       : axis.ticks.map((t) => measure([{ text: axis.format(t), ...font, color: axis.labelColor?.(t) ?? font.color }]))
   const maxW = sideLabelsWidth(labels, axis.labelRotation)
   const fs = font.fontSize ?? DEFAULTS.axisFontSize
-  const labelGutter = labels.length ? Math.max(0, maxW + labelPad(fs)) : 0
+  const labelGutter = labels.length ? Math.max(0, maxW + labelPad(fs, font.fontFamily)) : 0
   let gutter = labelGutter
   // the unit caption ("Thousands") takes a band like an axis title (+30.6 pt measured at 12 pt)
   let unitM: MeasuredText | null = null
   let unitBand = 0
   if (axis.dispUnit?.label) {
     unitM = measure(axis.dispUnit.label.runs)
-    unitBand = titleBand(runSize(axis.dispUnit.label.runs, DEFAULTS.axisTitleFontSize))
+    unitBand = runBand(axis.dispUnit.label.runs, DEFAULTS.axisTitleFontSize)
     gutter += TITLED_PAD + unitBand
   }
   let titleM: MeasuredText | null = null
   let band = 0
   if (axis.title) {
     titleM = measure(axis.title.runs)
-    band = titleBand(runSize(axis.title.runs, DEFAULTS.axisTitleFontSize))
+    band = runBand(axis.title.runs, DEFAULTS.axisTitleFontSize)
     gutter += (unitM ? 0 : TITLED_PAD) + band
   }
   return { gutter, labelGutter, labels, titleM, titleBand: band, unitM, unitBand }
@@ -173,9 +179,11 @@ export function drawValueAxis(
     }
   }
 
-  const tickOut = hasOut(axis.majorTickMark)
-  // labels clear the out-ticks on their side
-  const labelInner = at.labelEdge + at.labelDir * ((tickOut ? TICK : 0) + LABEL_GAP)
+  // the labels' near edge sits u·fs from the axis (u = 5/6·ascent + 1/2·descent
+  // of the label font — 19/24 for Unifont), tick marks or not (PowerPoint 16.x:
+  // 9.5 pt at 12 pt Unifont, 11.13 pt at 12 pt Calibri; `none` / `out` alike)
+  const lf = axis.tickLabel
+  const labelInner = at.labelEdge + at.labelDir * labelUnit(lf.fontFamily) * (lf.fontSize ?? DEFAULTS.axisFontSize)
 
   for (let i = 0; i < axis.ticks.length; i++) {
     const y = crisp(scale(axis.ticks[i]), 1)
@@ -234,13 +242,13 @@ export function layoutValueAxisH(
   const fs = font.fontSize ?? DEFAULTS.axisFontSize
   const rot = axis.labelRotation
   // a rotated label is as tall as its rotated box
-  const extent = rot ? Math.max(0, ...labels.map((m) => rotatedExtent(m.w, m.h, rot).h)) : LABEL_LINE * fs
-  let gutter = labels.length ? Math.max(0, extent + labelPad(fs)) : 0
+  const extent = rot ? Math.max(0, ...labels.map((m) => rotatedExtent(m.w, m.h, rot).h)) : labelLine(fs, font.fontFamily)
+  let gutter = labels.length ? Math.max(0, extent + labelPad(fs, font.fontFamily)) : 0
   let titleM: MeasuredText | null = null
   let band = 0
   if (axis.title) {
     titleM = measure(axis.title.runs)
-    band = titleBand(runSize(axis.title.runs, DEFAULTS.axisTitleFontSize))
+    band = runBand(axis.title.runs, DEFAULTS.axisTitleFontSize)
     gutter += TITLED_PAD + band
   }
   return { gutter, labels, titleM, titleBand: band }
@@ -280,6 +288,7 @@ export function drawValueAxisH(
     }
   }
   const labelTop = baseY + (tickOut ? TICK : 0) + LABEL_GAP
+  const labelBox = (m: MeasuredText) => baseY + underLabelGap(axis, m)
   for (let i = 0; i < axis.ticks.length; i++) {
     const x = crisp(scale(axis.ticks[i]), 1)
     if ((tickOut || tickIn) && s) {
@@ -288,7 +297,7 @@ export function drawValueAxisH(
     const m = layout.labels[i]
     if (m && axis.labelRotation)
       surface.text(m.layout, underLabelOrigin(m, axis.labelRotation, x, labelTop), { rotate: axis.labelRotation })
-    else if (m) surface.text(m.layout, { x: x - m.w / 2, y: labelTop })
+    else if (m) surface.text(m.layout, { x: x - m.w / 2, y: labelBox(m) })
   }
   if (axis.title && layout.titleM) {
     const m = layout.titleM
@@ -333,26 +342,55 @@ export function layoutCategoryAxis(
   const lineH = wrap ? measure([{ text: 'X', ...font }]).h : 0
   const extent = rot
     ? Math.max(0, ...labels.map((m) => rotatedExtent(m.w, m.h, rot).h))
-    : LABEL_LINE * fs + (wrap ? Math.max(0, ...labels.map((m) => m.h - lineH)) : 0)
+    : labelLine(fs, font.fontFamily) + (wrap ? Math.max(0, ...labels.map((m) => m.h - lineH)) : 0)
   const levels = axis.labelPos === 'none' ? [] : axis.levels
   const levelLabels = levels.map((lvl) => lvl.map((g) => measure([{ text: g.label, ...font }])))
   const labelGutter = labels.length
-    ? Math.max(0, extent + labelPad(fs) + LABEL_GAP * (axis.labelOffset - 1) + levels.length * LEVEL_PITCH * fs)
+    ? Math.max(0, extent + labelPad(fs, font.fontFamily) + LABEL_GAP * (axis.labelOffset - 1) + levels.length * LEVEL_PITCH * fs)
     : 0
   let gutter = labelGutter
   let titleM: MeasuredText | null = null
   let band = 0
   if (axis.title) {
     titleM = measure(axis.title.runs)
-    band = titleBand(runSize(axis.title.runs, DEFAULTS.axisTitleFontSize))
+    band = runBand(axis.title.runs, DEFAULTS.axisTitleFontSize)
     gutter += TITLED_PAD + band
   }
   return { gutter, labelGutter, labels, levelLabels, titleM, titleBand: band }
 }
 
+/**
+ * Category tick labels ↔ axis: the room of an out tick plus the label gap —
+ * kept with no tick marks at all (PowerPoint: a bar chart's category axis
+ * with no line and no ticks holds its labels ~4 pt further out than we did).
+ */
+function categoryLabelGap(axis: ResolvedCategoryAxis): number {
+  return TICK + LABEL_GAP * axis.labelOffset
+}
+
+/**
+ * Unrotated tick labels on a horizontal axis (category or value): PowerPoint
+ * puts their first baseline 5/3 · ascent · fs from the axis line, tick marks
+ * or not (16.x, 8–24 pt Unifont / Calibri / Arial / Times New Roman: within
+ * 0.5 pt). Returns the distance from the axis to the label box's near edge;
+ * `lblOffset` past 100 % adds its 3 pt per 100 % as before.
+ */
+function underLabelGap(axis: { tickLabel: Omit<TextRunLike, 'text'>; labelOffset?: number }, m: MeasuredText): number {
+  const fs = axis.tickLabel.fontSize ?? DEFAULTS.axisFontSize
+  const base = (5 / 3) * fontMetrics(axis.tickLabel.fontFamily).ascent * fs
+  const first = m.layout.spans[0]?.y ?? m.ascent
+  return base - first + LABEL_GAP * ((axis.labelOffset ?? 1) - 1)
+}
+
+/** Vertical-axis category labels: the near edge u·fs from the axis, as value labels. */
+function sideCategoryGap(axis: ResolvedCategoryAxis): number {
+  const fs = axis.tickLabel.fontSize ?? DEFAULTS.axisFontSize
+  return labelUnit(axis.tickLabel.fontFamily) * fs + LABEL_GAP * (axis.labelOffset - 1)
+}
+
 /** Top of the category tick labels under a plot. */
 function categoryLabelTop(axis: ResolvedCategoryAxis, plot: Box): number {
-  return plot.y + plot.h + (hasOut(axis.majorTickMark) ? TICK : 0) + LABEL_GAP * axis.labelOffset
+  return plot.y + plot.h + categoryLabelGap(axis)
 }
 
 /**
@@ -431,7 +469,7 @@ export function drawCategoryAxis(
     })
   }
 
-  const gap = (hasOut(axis.majorTickMark) ? TICK : 0) + LABEL_GAP * axis.labelOffset
+  const gap = categoryLabelGap(axis)
   const down = at.labelDir > 0
   const rot = axis.labelRotation
   for (const i of axis.labelAt) {
@@ -441,11 +479,12 @@ export function drawCategoryAxis(
     const h = rot ? rotatedExtent(m.w, m.h, rot).h : m.h
     const top = down ? at.labelEdge + gap : at.labelEdge - gap - h
     if (!rot) {
+      const near = underLabelGap(axis, m)
       // `c:lblAlgn`: centred on the category, or flush with its slot's start / end
       const half = Math.abs((boundaries[1] ?? anchors[i]) - (boundaries[0] ?? anchors[i])) / 2
       const x =
         axis.labelAlign === 'l' ? anchors[i] - half : axis.labelAlign === 'r' ? anchors[i] + half - m.w : anchors[i] - m.w / 2
-      surface.text(m.layout, { x, y: top }, undefined, meta)
+      surface.text(m.layout, { x, y: down ? at.labelEdge + near : at.labelEdge - near - m.h }, undefined, meta)
       continue
     }
     surface.text(m.layout, underLabelOrigin(m, rot, anchors[i], top), { rotate: rot }, meta)
@@ -483,13 +522,13 @@ export function layoutCategoryAxisV(
       : axis.categories.map((c) => measure([{ text: axis.format(c), ...font }]))
   const maxW = sideLabelsWidth(labels, axis.labelRotation)
   const fs = font.fontSize ?? DEFAULTS.axisFontSize
-  const labelGutter = labels.length ? Math.max(0, maxW + labelPad(fs)) : 0
+  const labelGutter = labels.length ? Math.max(0, maxW + labelPad(fs, font.fontFamily)) : 0
   let gutter = labelGutter
   let titleM: MeasuredText | null = null
   let band = 0
   if (axis.title) {
     titleM = measure(axis.title.runs)
-    band = titleBand(runSize(axis.title.runs, DEFAULTS.axisTitleFontSize))
+    band = runBand(axis.title.runs, DEFAULTS.axisTitleFontSize)
     gutter += TITLED_PAD + band
   }
   return { gutter, labelGutter, labels, titleM, titleBand: band }
@@ -528,7 +567,7 @@ export function drawCategoryAxisV(
   // labels: at the left edge (`low`, or a line on it), the right edge (`high`), else next to the line
   const edge = axis.labelPos === 'low' ? plot.x : axis.labelPos === 'high' ? plot.x + plot.w : lineX
   const dir: 1 | -1 = axis.labelPos === 'low' ? -1 : axis.labelPos === 'high' ? 1 : out
-  const inner = edge + dir * ((hasOut(axis.majorTickMark) ? TICK : 0) + LABEL_GAP * axis.labelOffset)
+  const inner = edge + dir * sideCategoryGap(axis)
   for (const i of axis.labelAt) {
     const m = layout.labels[i]
     if (!m) continue

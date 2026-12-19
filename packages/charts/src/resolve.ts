@@ -84,6 +84,12 @@ export interface LegendEntry {
   lineWidth?: number
   /** `c:legendEntry/c:txPr` — this entry's own text. */
   font?: Omit<TextRunLike, 'text'>
+  /** A `box` key's fill — the series' / point's own paint (gradient kept); `null` = no fill. Absent = solid `color`. */
+  fill?: Paint | null
+  /** A `box` key's outline — the series' / point's `a:ln`. */
+  line?: Stroke | null
+  /** A `box` key drawn as a circle (bubble series, as PowerPoint keys them). */
+  round?: boolean
 }
 
 /** One cartesian plot in a (possibly combo) chart. `barDir` is always `'col'` here. */
@@ -203,6 +209,8 @@ export interface ChartModel {
     varyColors: boolean
     /** Per-ring, per-slice pull-out fraction (0..1). `explodeByRing[ring][cat]`. */
     explodeByRing: number[][]
+    /** Per-ring `c:ser/c:explosion` fraction alone (it shrinks the pie by 1 + the largest). */
+    seriesExplodeByRing?: number[]
     dLbls: DataLabels | null
     /** Rendered text for the doughnut hole. */
     centerText: { runs: TextRunLike[] } | null
@@ -499,9 +507,12 @@ export function resolveChart(
     for (const p of cartesian) {
       const cats = spec.categories ?? p.series[0]?.cat ?? p.series[0]?.val.map((_, i) => i + 1) ?? []
       const rs: ResolvedSeries[] = p.series.map((s, i) => {
-        const fallback = seriesColor(theme, colorIdx + i)
+        // `c:idx` is unique across the chart; PowerPoint keys the automatic
+        // colour (and marker) by it — absent, the running series number
+        const idx = s.idx ?? colorIdx + i
+        const fallback = seriesColor(theme, idx)
         return {
-          idx: s.idx ?? i,
+          idx,
           order: s.order ?? i,
           name: seriesName(s, i),
           ...seriesStyle(s, p.type, fallback, theme),
@@ -673,6 +684,7 @@ export function resolveChart(
         // a point's own `dPt/c:explosion` wins; otherwise it inherits `c:ser/c:explosion`
         categories.map((_, i) => (rs.dPt?.find((d) => d.idx === i)?.explosion ?? rs.explosion ?? 0) / 100),
       ),
+      seriesExplodeByRing: rings.map((rs) => (rs.explosion ?? 0) / 100),
       dLbls: plot.dLbls ?? rings[rings.length - 1]?.dLbls ?? null,
       centerText:
         plot.type === 'doughnut' && plot.centerText
@@ -735,21 +747,27 @@ export function resolveChart(
         ? categories.flatMap((c, i): LegendEntry[] => {
             const outer = series[series.length - 1]
             if (outer?.pointFills?.[i] === null) return []
-            return [{ label: String(c), color: outer?.pointColors?.[i] ?? pie!.sliceColors[i], marker: 'box' }]
+            const pf = outer?.pointFills?.[i]
+            return [{ label: String(c), color: outer?.pointColors?.[i] ?? pie!.sliceColors[i], marker: 'box', ...(pf ? { fill: pf } : {}), line: keyLine(outer, i) }]
           })
         : vary
-          ? categories.map((c, i) => ({
-              label: String(c),
-              color: series[0]?.pointColors?.[i] ?? series[0]?.color ?? seriesColor(theme, i),
-              marker,
-            }))
+          ? categories.map((c, i): LegendEntry => {
+              const pf = series[0]?.pointFills?.[i]
+              return {
+                label: String(c),
+                color: series[0]?.pointColors?.[i] ?? series[0]?.color ?? seriesColor(theme, i),
+                marker,
+                ...(marker === 'box' ? { ...(pf ? { fill: pf } : {}), line: keyLine(series[0], i) } : {}),
+              }
+            })
           : plots.length > 1
           ? plots.flatMap((rp) =>
-              rp.series.map((s) => ({
-                label: s.name,
-                color: s.color,
-                marker: rp.kind === 'line' ? ('line' as const) : ('box' as const),
-              })),
+              rp.series.map((s): LegendEntry => {
+                if (rp.kind !== 'line') return { label: s.name, color: s.color, marker: 'box', ...boxKey(s) }
+                // a line series keys its line and, with markers, its marker in the middle
+                const sym = rp.line?.marker || s.marker ? keySymbol(s, theme) : undefined
+                return { label: s.name, color: s.color, marker: s.line === null && !sym ? 'none' : 'line', symbol: sym }
+              }),
             )
           : series.map((s, i): LegendEntry => {
               // the key carries the series' marker: a line with markers, a scatter
@@ -757,25 +775,30 @@ export function resolveChart(
               const showsMarker = sc
                 ? sc.style !== 'line' && sc.style !== 'smooth' && !sc.bubble
                 : plotKind === 'line' && (!!line?.marker || !!s.marker)
-              const symbol = showsMarker ? (s.marker?.symbol ?? autoMarker(i)) : 'none'
+              // the automatic marker follows `c:idx` (symbol and accent colour)
+              const symbol = showsMarker ? (s.marker?.symbol ?? autoMarker(s.idx)) : 'none'
               const sym =
                 symbol !== 'none'
                   ? {
                       symbol,
                       size: s.marker?.size ?? 7,
-                      fill: s.marker?.fill && typeof s.marker.fill === 'object' ? resolveColor(theme, s.marker.fill.color) : s.color,
+                      fill: s.marker?.fill && typeof s.marker.fill === 'object' ? resolveColor(theme, s.marker.fill.color) : seriesColor(theme, s.idx),
                     }
                   : undefined
               if (sc && !sc.bubble) {
                 const lined = sc.style !== 'marker' && s.line !== null
                 return { label: s.name, color: s.color, marker: lined ? 'line' : sym ? 'symbol' : 'box', symbol: sym }
               }
+              // a bubble series keys a circle in its own paint (PowerPoint)
+              if (sc) return { label: s.name, color: s.color, marker: 'box', round: true, ...boxKey(s) }
               return {
                 label: s.name,
                 color: s.color,
                 // a line series with no line and no marker (stock) keys nothing
                 marker: marker === 'line' && s.line === null && (!s.marker || s.marker.symbol === 'none') ? ('none' as const) : marker,
                 symbol: marker === 'line' ? sym : undefined,
+                // a box key: a square in the series' own fill and outline (gradient included)
+                ...(marker === 'box' ? boxKey(s) : {}),
               }
             })
     // trendlines: an entry each, after the series ("Linear (Sales)"), keyed by their line
@@ -1037,7 +1060,8 @@ function resolvePlot(
         idx: s.idx ?? i,
         order: s.order ?? i,
         name: seriesName(s, i),
-        ...seriesStyle(s, plot.type, seriesColor(theme, i), theme, plot.type === 'line' || (plot.type === 'radar' && plot.radarStyle !== 'filled')),
+        // the automatic colour follows `c:idx`, as in PowerPoint
+        ...seriesStyle(s, plot.type, seriesColor(theme, s.idx ?? i), theme, plot.type === 'line' || (plot.type === 'radar' && plot.radarStyle !== 'filled')),
         values: s.val,
         categories: s.cat ?? cats,
         smooth: s.smooth,
@@ -1068,7 +1092,9 @@ function resolvePlot(
 
   // scatter / bubble — series carry x/y[/size], not val
   if (plot.type !== 'scatter') return { plotKind: 'bar', series: [], categories: [] }
-  const series: ResolvedSeries[] = plot.series.map((s, i) => ({
+  // a bubble's `a:ln` is a shape outline (0.75 pt default), not a series line
+  const bubble = plot.series.some((s) => s.size && s.size.length > 0)
+  const series: ResolvedSeries[] = plot.series.map((s, i, _a, auto = seriesColor(theme, s.idx ?? i)) => ({
     idx: s.idx ?? i,
     order: s.order ?? i,
     name:
@@ -1080,8 +1106,8 @@ function resolvePlot(
     color:
       s.spPr?.fill && typeof s.spPr.fill === 'object'
         ? resolveColor(theme, s.spPr.fill.color)
-        : seriesColor(theme, i),
-    fill: resolveFill(s.spPr?.fill, seriesColor(theme, i), theme),
+        : auto,
+    fill: resolveFill(s.spPr?.fill, auto, theme),
     values: [],
     categories: [],
     x: s.x,
@@ -1089,7 +1115,14 @@ function resolvePlot(
     size: s.size,
     smooth: s.smooth,
     marker: s.marker,
-    line: resolveLine(s.spPr?.line, seriesColor(theme, i), theme, SERIES_LINE_WIDTH),
+    line: resolveLine(s.spPr?.line, auto, theme, bubble ? 0.75 : SERIES_LINE_WIDTH),
+    ...(bubble
+      ? {
+          noFill: s.spPr?.fill === 'none' || undefined,
+          pointFills: pointFills(s.dPt, theme),
+          pointLines: pointLines(s.dPt, auto, theme),
+        }
+      : {}),
     dLbls: s.dLbls,
     labelRange: s.dataLabelsRange,
     trendline: s.trendline,
@@ -1227,4 +1260,26 @@ function mappedDefaults(theme: ChartTheme, clrMap: NonNullable<ChartSpec['clrMap
   if (own?.axisColor === undefined) out.axisColor = tx(0.25, 0.75)
   if (own?.gridColor === undefined) out.gridColor = tx(0.15, 0.85)
   return out
+}
+
+/** A `box` legend key's paint: the series' own fill (gradient kept, `null` = none) and outline. */
+function boxKey(s: ResolvedSeries): Pick<LegendEntry, 'fill' | 'line'> {
+  return { fill: s.noFill ? null : s.fill, line: s.line }
+}
+
+/** A per-point legend key's outline (pie / varied colours): the point's `a:ln`, else the series'. */
+function keyLine(s: ResolvedSeries | undefined, i: number): Stroke | null | undefined {
+  if (!s) return undefined
+  return s.pointLines?.[i] !== undefined ? s.pointLines[i] : s.line
+}
+
+/** A line series' automatic (or own) marker on its legend key, keyed by `c:idx`. */
+function keySymbol(s: ResolvedSeries, theme: ChartTheme): LegendEntry['symbol'] {
+  const symbol = s.marker?.symbol ?? autoMarker(s.idx)
+  if (symbol === 'none') return undefined
+  return {
+    symbol,
+    size: s.marker?.size ?? 7,
+    fill: s.marker?.fill && typeof s.marker.fill === 'object' ? resolveColor(theme, s.marker.fill.color) : seriesColor(theme, s.idx),
+  }
 }

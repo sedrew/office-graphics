@@ -61,6 +61,11 @@ export function niceDomain(
   maxIntervals = 10,
   includeZero = false,
   headroom = true,
+  /**
+   * Keep the zero floor only while the padded minimum (`lo − pad`) is still ≥ 0
+   * — a bubble axis (PowerPoint: data 6.2…40.9 ± 10 % → −5…50, not 0…50).
+   */
+  zeroFloorNeedsRoom = false,
 ): NiceDomain {
   if (!Number.isFinite(lo) || !Number.isFinite(hi)) return { min: 0, max: 1, step: 0.2 }
   if (includeZero) {
@@ -88,6 +93,7 @@ export function niceDomain(
     while (max <= hi + pad + EPS) max += step
     let min: number
     if (lo < 0) min = Math.floor((lo - pad) / step) * step
+    else if (zeroFloorNeedsRoom && !includeZero && lo - pad < -EPS) min = Math.floor((lo - pad) / step) * step
     else if (includeZero || lo <= (5 / 6) * hi + EPS) min = 0
     else min = Math.floor((lo - pad) / step) * step
     return { min, max, step }

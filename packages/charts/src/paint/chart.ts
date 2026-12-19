@@ -54,7 +54,8 @@ import { DEFAULTS } from '../spec.js'
 import { autoMarker } from '../markers.js'
 import type { Pt } from 'core/geometry/types.js'
 import type { ChartTheme } from '../theme.js'
-import { resolveColor, hex } from '../theme.js'
+import { resolveColor, hex, seriesColor } from '../theme.js'
+import { fontLineHeight, titleLine } from '../font-metrics.js'
 import type { ResolvedSeries, ResolvedPlot } from '../resolve.js'
 import type { ResolvedValueAxis, ResolvedCategoryAxis } from '../resolve-axes.js'
 import type { LayoutDump } from '../debug.js'
@@ -136,9 +137,10 @@ export function paintChart(model: ChartModel, surface: Surface, ctxIn: PaintCtx)
       const natural = ctx.measure(model.title.runs, { maxWidth: contentW, wrap: true })
       titleMeasured = ctx.measure(model.title.runs, { maxWidth: natural.w + 0.01, align: model.title.paraAlign ?? 'c', wrap: true })
     }
-    // a band of 1.3·fontSize + 3 (each extra line adds 1.3·fontSize)
+    // a band of one title line + 3 pt, each extra line adding a line (`titleLine`:
+    // ascent + descent + line gap of the font; Unifont 1.3·fontSize)
     const fs = model.title.runs[0]?.fontSize ?? DEFAULTS.titleFontSize
-    const band = titleBand(fs) + (titleMeasured.lines - 1) * 1.3 * fs
+    const band = titleBand(fs, model.title!.runs[0]?.fontFamily) + (titleMeasured.lines - 1) * titleLine(model.title!.runs[0]?.fontFamily) * fs
     if (model.title.layout) {
       const tl = model.title.layout
       // factor: offsets from the automatic spot (centred, at the top)
@@ -250,7 +252,7 @@ export function paintChart(model: ChartModel, surface: Surface, ctxIn: PaintCtx)
   const cSide = colValue && colCat ? categoryLabelSide(colCat, colValue) : 'b'
   const sideGutter = (l: { gutter: number; labelGutter: number } | null, side: string | null, want: string, dflt: string) =>
     !l ? 0 : side === want ? l.gutter : side === null && want === dflt ? l.gutter - l.labelGutter : 0
-  const carve = (caL: CategoryAxisLayout | null, withGutters = false) => partition({
+  const carve = (caL: CategoryAxisLayout | null, withGutters = false, noGutters = false) => partition({
     drawBox,
     borderWidth: borderW,
     padding: PAD + MARGIN,
@@ -261,14 +263,15 @@ export function paintChart(model: ChartModel, surface: Surface, ctxIn: PaintCtx)
         ? { size: EDGE + legendLayout.size + GAP - MARGIN, pos: lp === 'tr' ? 'r' : lp }
         : null,
     // a manual plot box owns its own placement — don't also reserve gutters
-    gutters: manual && !withGutters
+    gutters: noGutters || (manual && !withGutters)
       ? undefined
       : {
           left: Math.max(sideGutter(va, vSide, 'l', 'l') + (sy?.gutter ?? 0) + (cav?.gutter ?? 0), table ? tHead + 5.5 : 0),
           right: Math.max(overhang, sideGutter(va, vSide, 'r', 'l') + (v2?.gutter ?? 0)),
           // the top label of a vertical value axis sticks up half its height;
           // PowerPoint absorbs 6 pt of that and reserves the rest
-          top: Math.max(vAxisFs != null ? Math.max(0, vAxisFs / 2 - 6) : 0, sideGutter(caL, cSide, 't', 'b')),
+          // (half its LINE: ascent + descent of the label font × size — Unifont 1 em)
+          top: Math.max(vAxisFs != null ? Math.max(0, (fontLineHeight(vAxis?.tickLabel?.fontFamily ?? model.theme.fontFamily) * vAxisFs) / 2 - 6) : 0, sideGutter(caL, cSide, 't', 'b')),
           // a data table sits 5 pt above the legend, not GAP (294.5 → 299.7 measured)
           bottom: (table ? tHeight + 5 - GAP : sideGutter(caL, cSide, 'b', 'b')) + (sx?.gutter ?? 0) + (vah?.gutter ?? 0),
         },
@@ -409,7 +412,13 @@ export function paintChart(model: ChartModel, surface: Surface, ctxIn: PaintCtx)
         ? drawPie3D(model, surface, plotArea, ctx.measure)
         : model.pie?.ofPie
           ? drawOfPie(model, surface, plotArea, ctx.measure)
-          : drawPie(model, surface, plotArea, ctx.measure, { wrap: labelWrap, chart: chartSize }),
+          : drawPie(model, surface, plotArea, ctx.measure, {
+                wrap: labelWrap,
+                chart: chartSize,
+                // pulled-out slices stay inside the chart (PowerPoint), automatic
+                // or manual (`c:plotArea/c:layout`) plot alike
+                bounds: labelBounds,
+              }),
     )
   }
 
@@ -420,7 +429,8 @@ export function paintChart(model: ChartModel, surface: Surface, ctxIn: PaintCtx)
 
   // ── scatter / bubble (two value axes) ──────────────────
   else if (model.axes.xy && model.scatter && sy && sx) {
-    paintScatter(model, surface, plotArea, sy, sx, ctx.measure)
+    // PowerPoint sizes bubbles off the plot area's OUTER box (axis labels included)
+    paintScatter(model, surface, plotArea, sy, sx, ctx.measure, manual ? plotArea : carve(ca, false, true).plotArea)
   }
 
   // ── 3-D columns and bars ────────────────────────────────
@@ -561,7 +571,7 @@ export function paintChart(model: ChartModel, surface: Surface, ctxIn: PaintCtx)
         // `c:title/c:spPr`: the text plus 3.6 pt a side, the title band tall
         // (PowerPoint 16.93: "Sales" at 14.4 / 19.2 pt → 43.1 × 21.72 / 55.5 × 27.96)
         if (tbox) {
-          const band = titleBand(fs) + (titleMeasured.lines - 1) * 1.3 * fs
+          const band = titleBand(fs, model.title!.runs[0]?.fontFamily) + (titleMeasured.lines - 1) * titleLine(model.title!.runs[0]?.fontFamily) * fs
           const y = titleBox ? titleBox.y : at.y - (band - titleMeasured.h) / 2
           // an aligned block is as wide as the strip: box the text itself
           const tw = Math.min(titleMeasured.w, ctx.measure(model.title!.runs, { maxWidth: titleMeasured.w, wrap: true }).w)
@@ -585,6 +595,19 @@ export function paintChart(model: ChartModel, surface: Surface, ctxIn: PaintCtx)
 
 // ── scatter / bubble ───────────────────────────────────────
 
+/**
+ * The largest bubble's diameter at `c:bubbleScale` 100, pt: 3/13 of the
+ * shorter side of the plot area's OUTER box plus 12 pt. Measured through
+ * PowerPoint's object model (`Point.Width`, `PlotArea.Width / Height`) on
+ * wide, tall, square and narrow charts (diameters 39.2–78.5 pt, exact to
+ * 0.01 pt) and on the `scatter/bubble` reference (title + legend: 104.3 pt).
+ */
+export function bubbleMaxDiameter(outer: Box): number {
+  return (3 / 13) * (Math.min(outer.w, outer.h) + 12)
+}
+/** @deprecated The old fit (0.245 × the inner plot's shorter side); see {@link bubbleMaxDiameter}. */
+export const BUBBLE_MAX_D = 0.245
+
 function paintScatter(
   model: ChartModel,
   surface: Surface,
@@ -592,6 +615,8 @@ function paintScatter(
   syLayout: ValueAxisLayout,
   sxLayout: ReturnType<typeof layoutValueAxisH>,
   measure: MeasureText,
+  /** The plot area's outer box (inner plot + axis label gutters). */
+  outer: Box = plot,
 ): void {
   const { x: xAxis, y: yAxis } = model.axes.xy!
   const sc = model.scatter!
@@ -627,7 +652,7 @@ function paintScatter(
   if (sc.bubble) {
     const sizes = model.series.flatMap((s) => s.size ?? []).filter((v) => Number.isFinite(v) && v > 0)
     const maxS = sizes.length ? Math.max(...sizes) : 1
-    const maxR = (Math.min(plot.w, plot.h) * 0.12 * sc.bubbleScale) / 100
+    const maxR = (bubbleMaxDiameter(outer) * sc.bubbleScale) / 100 / 2
     sizeToR =
       sc.sizeRepresents === 'w'
         ? (v: number) => (Math.max(v, 0) / maxS) * maxR
@@ -652,6 +677,9 @@ function paintScatter(
       marker: resolveMarker(s, si, model.theme),
       connect,
       smooth,
+      bubble: sizeToR && s.size
+        ? { fill: s.noFill ? null : s.fill, line: s.line, pointFills: s.pointFills, pointLines: s.pointLines }
+        : undefined,
     }
   })
 
@@ -1129,7 +1157,9 @@ function drawColAreaPlot(
       fill: s.ownFill && (s.fill.kind !== 'solid' || s.fill.alpha != null) ? s.fill : undefined,
       smooth: false,
       alpha: stackedMode ? 1 : 0.75,
-      lineWidth: 1.5,
+      // PowerPoint: no `a:ln` → no outline; with one, the whole polygon is outlined
+      lineWidth: 0,
+      line: s.line,
     })
     if (stackedMode) prev = upper
   })
@@ -1415,6 +1445,7 @@ function drawSeriesBarLabels(
         font: labelFont(dl!, inp.theme),
         measure: inp.measure,
         bounds: labelBounds,
+        clustered: inp.grouping === 'clustered',
         label: (r) =>
           pointLabel(dl, r.category, { range: s.labelRange?.[r.category] ?? undefined, series: s.name, category: String(s.categories[r.category] ?? ''), value: r.value }, inp.axisFormat, inp.theme, s.color, pos, labelWrap),
       }),
@@ -1427,15 +1458,23 @@ function drawSeriesBarLabels(
 
 
 
-function resolveMarker(s: ResolvedSeries, si: number, theme: ChartTheme): MarkerStyle {
+/**
+ * A series' marker. PowerPoint's automatic marker is keyed by the series'
+ * `c:idx` across the whole chart (not its position within the plot): the
+ * symbol cycles diamond, square, triangle …, and with no marker `spPr` it is
+ * filled and outlined (0.75 pt) in the automatic colour of that `c:idx` (the
+ * accent), whatever colour the series' own line has.
+ */
+function resolveMarker(s: ResolvedSeries, _si: number, theme: ChartTheme): MarkerStyle {
   const m = s.marker
-  const fill = m?.fill && typeof m.fill === 'object' ? resolveColor(theme, m.fill.color) : s.color
+  const auto = seriesColor(theme, s.idx)
+  const fill = m?.fill && typeof m.fill === 'object' ? resolveColor(theme, m.fill.color) : auto
   return {
-    symbol: (m?.symbol as MarkerStyle['symbol']) ?? autoMarker(si),
+    symbol: (m?.symbol as MarkerStyle['symbol']) ?? autoMarker(s.idx),
     // PowerPoint's automatic marker: 7 pt, filled and outlined in the series colour
     size: m?.size ?? 7,
     fill,
-    line: { paint: { kind: 'solid', color: fill }, width: 0.75 },
+    line: m?.line ? (resolveLine(m.line, fill, theme, 0.75) ?? null) : { paint: { kind: 'solid', color: fill }, width: 0.75 },
   }
 }
 

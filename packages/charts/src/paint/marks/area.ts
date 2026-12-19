@@ -8,7 +8,7 @@
  */
 import type { Box, Pt } from 'core/geometry/types.js'
 import { areaPath, linePath, smoothPath } from 'core/geometry/spline.js'
-import type { Paint, Surface } from '../../surface/types.js'
+import type { Paint, Stroke, Surface } from '../../surface/types.js'
 
 export interface AreaMarkInput {
   plot: Box
@@ -22,7 +22,17 @@ export interface AreaMarkInput {
   alpha: number
   /** Explicit fill (the series' own `spPr.fill`), replacing `color` + `alpha`. */
   fill?: Paint
+  /**
+   * Legacy top-edge stroke width (the series colour along `upper` only). The
+   * chart renderer passes 0 and uses `line` instead.
+   */
   lineWidth: number
+  /**
+   * The series' outline (`spPr.line` / the chart style's): stroked around the
+   * WHOLE area polygon, like PowerPoint. `null` / absent = no outline (an
+   * area with no `a:ln` has none in PowerPoint).
+   */
+  line?: Stroke | null
 }
 
 export function drawArea(surface: Surface, inp: AreaMarkInput): void {
@@ -38,8 +48,9 @@ export function drawArea(surface: Surface, inp: AreaMarkInput): void {
   surface.clipRect(inp.plot, () => {
     surface.path(areaPath(inp.upper, lower, inp.smooth), {
       fill: inp.fill ?? { kind: 'solid', color: inp.color, alpha: inp.alpha },
+      ...(inp.line ? { stroke: { ...inp.line, join: inp.line.join ?? 'round' } } : {}),
     })
-    if (inp.lineWidth > 0) {
+    if (!inp.line && inp.lineWidth > 0) {
       surface.path(inp.smooth ? smoothPath(inp.upper) : linePath(inp.upper), {
         stroke: { paint: { kind: 'solid', color: inp.color }, width: inp.lineWidth, join: 'round' },
       })

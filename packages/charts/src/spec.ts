@@ -327,6 +327,8 @@ export interface ScatterSeries {
   /** `c:bubbleSize` — presence turns this into a bubble series. */
   size?: number[]
   spPr?: ShapeProps
+  /** `c:dPt` — per-point fill / outline (bubbles). */
+  dPt?: { idx: number; spPr?: ShapeProps }[]
   marker?: Marker
   trendline?: Trendline[]
   /** `c:errBars` — one per direction (`dir` x / y). */

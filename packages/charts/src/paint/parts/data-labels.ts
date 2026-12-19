@@ -4,9 +4,10 @@
  *
  * Bars: `outEnd` (default for clustered) sits just past the bar end; `ctr`
  * (default for stacked) is centered in the segment; `inEnd` hugs the inside of
- * the bar end. Labels outside the plot box are dropped. Points: `t` / `b` /
- * `l` / `r` (default) beside the marker, `ctr` on it. A label turned by
- * `rotation` is placed by its rotated box.
+ * the bar end — a label longer than its bar starts at the base instead and
+ * runs out past the end (PowerPoint). Labels outside the plot box are
+ * dropped. Points: `t` / `b` / `l` / `r` (default) beside the marker, `ctr`
+ * on it. A label turned by `rotation` is placed by its rotated box.
  *
  * Then, per label (measured on PowerPoint 16.93, `tests/three-d` sets
  * `labels2` / `labels3h`): `offset` moves it off its spot (`manualLayout`);
@@ -22,7 +23,7 @@ import { resolvePreset, type PresetName } from 'core/shape/index.js'
 import type { Stroke, Surface, TextLayout, TextRunLike } from '../../surface/types.js'
 import type { LabelShape } from '../../spec.js'
 import { rotatedExtent, rotatedOrigin } from './rotated.js'
-import { LABEL_KEY, labelPad, type LabelLook } from './label-content.js'
+import { LABEL_INSET, LABEL_KEY, labelPad, type LabelLook } from './label-content.js'
 
 /**
  * One point's label, when the caller decides per point (`c:dLbl` overrides,
@@ -68,6 +69,11 @@ export interface BarLabelsInput {
    * outside the plot are dropped.
    */
   bounds?: Box
+  /**
+   * Clustered bars: a `ctr` label that does not fit its bar starts at the base,
+   * as `inEnd` does (PowerPoint 16.x). Stacked segments keep it centred.
+   */
+  clustered?: boolean
 }
 
 /** A drawn label's own box — same coordinate space as `BarRect`. */
@@ -82,6 +88,12 @@ export interface BarLabelBox {
 }
 
 const GAP = 2
+/**
+ * `inEnd` / `inBase` (and a `ctr` that does not fit): PowerPoint 16.x puts the
+ * label's box — the text plus the default insets (3 pt across, 1.5 pt along;
+ * an unframed label has them too) — 3 pt inside the bar's end / base.
+ */
+const IN_GAP = 3
 /** Point label ↔ marker edge, pt (PowerPoint 16.93, `labels` probes). */
 const POINT_GAP = 5
 
@@ -100,6 +112,18 @@ export function drawBarLabels(surface: Surface, inp: BarLabelsInput): BarLabelBo
     const text = spec.runs.map((x) => x.text).join('')
     const { t, m, pad } = measureLabel(inp.measure, spec)
     const position = spec.position
+    // an unframed label measures as bare text: add the box's default insets
+    const unframed = pad.every((v) => v === 0)
+    const ix = unframed ? LABEL_INSET.x : 0
+    const iy = unframed ? LABEL_INSET.y : 0
+    // inside the bar: the box IN_GAP from the end / base
+    const ia = (horizontal ? ix : iy) + IN_GAP // along the bar
+    const extent = horizontal ? m.w : m.h
+    const length = horizontal ? r.w : r.h
+    // longer than the bar: PowerPoint starts it at the base (inside it) and lets
+    // it run out past the end, never past the base onto the axis
+    const fits = extent + 2 * ia <= length + 1e-6
+    const pos = (position === 'inEnd' || (position === 'ctr' && inp.clustered)) && !fits ? 'inBase' : position
 
     let x: number
     let y: number
@@ -107,15 +131,15 @@ export function drawBarLabels(surface: Surface, inp: BarLabelsInput): BarLabelBo
       x = r.x + r.w / 2 - m.w / 2
       const top = r.y // bar end (positive bars grow upward, so `y` is the end)
       const bottom = r.y + r.h
-      switch (position) {
+      switch (pos) {
         case 'ctr':
           y = (top + bottom) / 2 - m.h / 2
           break
         case 'inEnd':
-          y = r.negative ? bottom - m.h - GAP : top + GAP
+          y = r.negative ? bottom - m.h - ia : top + ia
           break
         case 'inBase':
-          y = r.negative ? top + GAP : bottom - m.h - GAP
+          y = r.negative ? top + ia : bottom - m.h - ia
           break
         default: // outEnd / bestFit
           y = r.negative ? bottom + GAP : top - m.h - GAP
@@ -124,15 +148,15 @@ export function drawBarLabels(surface: Surface, inp: BarLabelsInput): BarLabelBo
       y = r.y + r.h / 2 - m.h / 2
       const end = r.negative ? r.x : r.x + r.w
       const base = r.negative ? r.x + r.w : r.x
-      switch (position) {
+      switch (pos) {
         case 'ctr':
           x = r.x + r.w / 2 - m.w / 2
           break
         case 'inEnd':
-          x = r.negative ? end + GAP : end - m.w - GAP
+          x = r.negative ? end + ia : end - m.w - ia
           break
         case 'inBase':
-          x = r.negative ? base - m.w - GAP : base + GAP
+          x = r.negative ? base - m.w - ia : base + ia
           break
         default:
           x = r.negative ? end - m.w - GAP : end + GAP

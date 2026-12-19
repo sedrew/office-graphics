@@ -45,6 +45,9 @@ export type { AnnularSectorInput } from './annular.js'
 export {
   resolvePreset,
   presetAdjToOoxml,
+  presetAdjFromOoxml,
+  presetGuideSlots,
+  HAND_BUILT_GUIDES,
   presetAngleSlots,
   adjFromDrawingMLAngles,
   adjToDrawingMLAngles,
@@ -55,6 +58,8 @@ export {
   type PresetInput,
   type ResolvedShape,
   type AdjAngleOrigin,
+  type AdjGuideKind,
+  type PresetGuideSlot,
 } from './presets.js'
 export {
   evalGuides,
@@ -63,6 +68,12 @@ export {
   type Guide,
   type GuideEnv,
 } from './guides.js'
+export {
+  presetHandles,
+  type PresetHandle,
+  type PresetHandleAxis,
+  type PresetHandleOpts,
+} from './handles.js'
 export {
   evalPresetDef,
   presetDefDefaults,
@@ -74,6 +85,7 @@ export {
   type EvaluatedPreset,
   type EvaluatedPath,
   type EvaluatedHandle,
+  type PresetHandleSource,
 } from './preset-def.js'
 export {
   PRESET_DASHES,

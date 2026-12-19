@@ -4,6 +4,95 @@ Newest first. Each entry: what was decided, why, what else was on the table.
 
 ---
 
+## 028 — PowerPoint chart parity pass (areas, bubbles, markers, bands, legend keys, labels, explosion) + preset guide / handle API
+
+The first pass ran without PowerPoint (it did not answer AppleEvents); a
+second pass probed it (16.x, macOS: python-pptx decks with synthetic data, a
+VBA dump of the object model — plot / legend / title / axis / point / label
+boxes — and the PDF export). Each decision says what it rests on;
+**"not checked in PowerPoint"** marks what still rests on a hypothesis.
+
+1. **Area outline.** No `a:ln` → no outline; with one (or a chart style's) the
+   whole polygon is stroked, baseline included. `drawArea` keeps its legacy
+   `lineWidth` top-edge stroke for direct callers (the chart passes 0 and
+   `line`). *Basis:* PowerPoint PDF comparison; `area/area-stacked` reference
+   moved slightly closer. *Alternative:* stroke only the top edge with
+   `spPr.line` — rejected, PowerPoint outlines the polygon.
+2. **Bubbles.** The series' resolved fill (alpha, gradient, `none`) and its
+   `spPr.line` (0.75 pt default width — a shape outline, not a series line),
+   `c:dPt` per point; no default outline. Largest diameter at `bubbleScale`
+   100 = **3/13 × (min(outer plot w, h) + 12)** (`bubbleMaxDiameter`; the
+   outer plot = the plot box with the axis-label gutters), checked on wide,
+   tall and square plots (600×250, 250×380, 350×350, 180×380: `Point.Width`
+   within 0.1 pt); bubble sizes do not move the axes. `BUBBLE_MAX_D` (0.245)
+   stays exported, deprecated. **Bubble axes** autoscale from the data ±
+   10 % of the largest magnitude, then the usual nice bounds, a zero floor
+   given up when the padded minimum goes negative (`BUBBLE_AXIS_PAD`):
+   46 of 48 measured axes match (`scatter/bubble` reference 85.8 → 98.3 %).
+3. **Automatic markers / colours by `c:idx`.** Symbol and colour from the
+   series' `c:idx` over the whole chart; in a combo a missing `idx` defaults
+   to the running series number (it restarted at 0 per plot). The automatic
+   marker is filled / outlined in the accent of `c:idx` even when the series
+   has its own line / fill colour; `marker.line` is honoured. *Basis:*
+   `line/line-basic` reference (green line, blue markers).
+4. **Text bands and tick labels from the font's metrics** (`font-metrics.ts`,
+   hhea ascent `a` / descent `d` / line gap of the files PowerPoint ships;
+   unknown families fall back to Unifont's). Measured with Unifont,
+   Calibri, Aptos, Arial and Times New Roman at 8–24 pt — the plot,
+   legend, title and value-label x land within 0.1 pt:
+   - legend row = `a + d`; title line = `a + d + gap` (Unifont 1.3), title
+     band = line × size + 3; the top value label overhangs by half its
+     `a + d` line, minus 6;
+   - label unit `u = 5/6·a + 1/2·d` (Unifont 19/24): a category-label band
+     is `u·fs` + (`u·fs − 4.5`); vertical-axis labels (value or category)
+     start `u·fs` from the axis;
+   - unrotated labels under a horizontal axis put their first baseline
+     **5/3 · a · fs** below it (within 0.6 pt; we were up to 6.4 pt off);
+   - tick marks (`none` / `out`) move no label.
+   This replaces the first pass's GDI win-metrics guess, which PowerPoint
+   disproved (Calibri titles are *shorter* than Unifont's). *Open:* the
+   vertical centring of value-axis labels and legend text is off by ~1 pt
+   for non-Unifont fonts (Unifont within 0.3); fonts outside the table
+   (Corbel, Candara, Consolas …) use their hhea numbers unverified; a
+   horizontal value axis picks denser steps than PowerPoint (0–50 by 5 vs
+   by 10 at 538 pt).
+5. **Legend keys.** Sharp squares (the 1 pt corner radius read as a dot at
+   4.5–5.4 pt) in the series' own paint (gradient, outline; per point for
+   pies); bubble series key a circle; a combo's line series keys line +
+   marker. *Basis:* references (sharp, pixel-aligned squares; bubble
+   circles). Our squares sit off the pixel grid, so per-case pixel match
+   moves by ~25 px — accepted, the shape is right.
+6. **inEnd / ctr / inBase bar labels.** The label's box — text + the default
+   insets (3 pt across, 1.5 pt along; unframed labels too) — sits 3 pt
+   inside the bar's end / base. A label that does not fit (`box + 2 × 3 pt
+   > bar`) starts at the base and runs out past the end — for `inEnd` and,
+   on clustered bars, `ctr`. Checked in PowerPoint on columns and bars,
+   short and long labels: within 0.5 pt. *Not checked in PowerPoint:*
+   stacked `ctr` (kept centred), `outEnd` gap (kept at 2 pt).
+7. **Pie explosion.** `c:ser/c:explosion` shrinks the pie by 1 + that
+   explosion (automatic or manual layout); a point's `dPt` explosion keeps
+   the radius, and each is cut to the largest whole percent at which the
+   pulled-out slice (apex + outer arc) stays inside the chart (100 / 200 /
+   400 % all stop at 15 % against the top edge; 20 % on every slice gives
+   9 / 10 / 15 %). Pies and doughnuts, automatic and manual layout: every
+   slice's object-model box matches to 0.01 pt. The first pass's rule
+   (keep the size, shrink only to fit; manual ÷ (1 + explosion)) is gone.
+8. **`presetAdjFromOoxml` / `presetGuideSlots` / `HAND_BUILT_GUIDES`** public
+   (core + shapes): the inverse of `presetAdjToOoxml` and the slot → guide
+   table, so an ODF exporter needs no copy. New kind `deg` names the
+   definition-driven polar angles. *Alternative:* export only the table —
+   the inverse function avoids re-implementing the five conversions.
+9. **`presetHandles(name, { w, h, adj })`** — `a:ahLst` with symbolic and
+   evaluated position / ranges, `avIndex` (= ODF `$n`) and public `slot`.
+   Data for hand-built presets is generated from the ECMA XML into
+   `preset-handles-data.ts` (handles only, 43 presets). Polar pole = shape
+   centre (LibreOffice's import) — *not checked in PowerPoint:* neither its
+   object model nor its export exposes a handle's pole (only a manual drag
+   would show it). Default box
+   21600 × 21600 (ODF's default `draw:viewBox`).
+
+---
+
 ## 027 — Shape IR is the source of truth; render targets → `shapes`
 
 **Decision.** `resolvePreset(name)` now returns `{ ir, path, textRect, … }`.

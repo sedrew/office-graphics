@@ -42,7 +42,8 @@ describe('crossings', () => {
     const p = plot(spec({ cat: { crosses: 'max' } }))
     expect(p.y).toBeGreaterThan(p0.y + 10) // the top gutter now holds the labels
     expect(p.y + p.h).toBeGreaterThan(p0.y + p0.h + 10) // and the bottom one is gone
-    expect(catLineY(svg(spec({ cat: { crosses: 'max' } })))).toBeCloseTo(p.y, 0)
+    // the line is snapped to a pixel centre (`crisp`: round + 0.5) — within 1 pt of the plot edge
+    expect(Math.abs(catLineY(svg(spec({ cat: { crosses: 'max' } }))) - p.y)).toBeLessThanOrEqual(1)
   })
   test('catAx crossesAt: bars grow from the crossing value, below it they are inverted', () => {
     const out = svg(spec({ cat: { crossesAt: 20 } }))
