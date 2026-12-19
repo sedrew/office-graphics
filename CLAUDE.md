@@ -2,7 +2,13 @@
 
 ## Repo
 
-Monorepo (`bun`, `packages/{core,charts,shapes}`).
+Monorepo (`bun`, `packages/{core,charts,shapes}`), published to npm as
+`@office-graphics/{core,charts,shapes}` (`dist/` only; `parity-analyze` and
+`docs` are private). In the repo `exports` point at `src/` (no build needed
+for tests, the docs site, scripts or `file:` consumers); `prepack` builds
+`dist/` and `scripts/pack-manifest.mjs` swaps in the `publishConfig` dist
+mapping + real versions for the tarball, `postpack` restores. Release steps
+and `file:` usage: `CONTRIBUTING.md`; publishing is `.github/workflows/release.yml` on a `v<version>` tag (`scripts/release-check.mjs` guards).
 
 - `core` — framework-agnostic math + geometry base, zero dependencies, renders
   nothing. Layers: `geometry/` (value→coordinate scales, bar/band subdivision,
@@ -23,11 +29,10 @@ Monorepo (`bun`, `packages/{core,charts,shapes}`).
   compute layout.
 - `charts` — SVG chart renderer for DrawingML-style charts (`ChartSpec` mirrors
   the chart XML part; output is self-contained SVG). Depends on `core`
-  (`workspace:*`) for all geometry, and optionally on the peer `@vyaz/core` (rich-text
+  (`workspace:^`) for all geometry, and optionally on the peer `@vyaz/core` (rich-text
   mode, `createRichTextMeasure()`) in `measure/text.ts` only, for proportional
-  text; `paint/` and `surface/` never import it. `bun install` does not fetch
-  that peer — it is linked from a sibling `../vyaz` checkout; without it
-  `tsc -p packages/charts` fails on `measure/text.ts`. `computeChartLayout(spec, opts)` returns the layout as
+  text; `paint/` and `surface/` never import it. The peer is also a
+  devDependency (from npm), so typecheck and tests work on a fresh clone. `computeChartLayout(spec, opts)` returns the layout as
   plain data (no SVG) for pptx-assembly consumers. Data labels share one
   pipeline (`paint/parts/{label-content,label-look,data-labels}.ts`) for bars,
   lines / scatter, areas, radar and per-point pie labels: `c:dLbl` overrides,

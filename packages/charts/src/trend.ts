@@ -3,7 +3,7 @@
  * fitted curve over its x range, the legend name, the equation text, and the
  * values the axes must make room for. Math is `core/geometry/trend`.
  */
-import { fitTrend, movingAverage, errorRange, type TrendFit } from 'core/geometry/trend.js'
+import { fitTrend, movingAverage, errorRange, type TrendFit } from '@office-graphics/core/geometry/trend.js'
 import type { ErrorBars, Trendline } from './spec.js'
 
 /** Excel's legend names: "Linear (Sales)", "2 per. Mov. Avg. (Sales)" … */

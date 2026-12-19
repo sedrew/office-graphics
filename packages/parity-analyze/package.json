@@ -1,7 +1,8 @@
 {
-  "name": "parity-analyze",
+  "name": "@office-graphics/parity-analyze",
   "version": "0.1.0",
   "private": true,
+  "description": "Internal parity harness: PNG/SVG fidelity analysis (CLI + MCP server). Not published.",
   "type": "module",
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.30.0",

@@ -15,10 +15,10 @@
  * (first category at the bottom); gridlines on the back wall and across the
  * floor, values under the floor's front edge (PowerPoint 16.93, survey probe).
  */
-import type { Box } from 'core/geometry/types.js'
-import { computeBars } from 'core/geometry/band.js'
-import { linearScale } from 'core/geometry/scale.js'
-import { projectCube, type Vec3, type Projection3D } from 'core/geometry/view3d.js'
+import type { Box } from '@office-graphics/core/geometry/types.js'
+import { computeBars } from '@office-graphics/core/geometry/band.js'
+import { linearScale } from '@office-graphics/core/geometry/scale.js'
+import { projectCube, type Vec3, type Projection3D } from '@office-graphics/core/geometry/view3d.js'
 import type { MeasureText } from '../../measure/text.js'
 import type { Paint, Stroke, Surface } from '../../surface/types.js'
 import { paintColor } from '../../surface/types.js'

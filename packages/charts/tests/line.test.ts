@@ -2,7 +2,7 @@
  * line.test.ts — M5: line + area geometry and render output.
  */
 import { describe, test, expect } from 'vitest'
-import { linePath, smoothPath, areaPath } from 'core/geometry/spline.js'
+import { linePath, smoothPath, areaPath } from '@office-graphics/core/geometry/spline.js'
 import { renderChartSVG, type ChartSpec } from '../src/index.js'
 
 describe('spline', () => {

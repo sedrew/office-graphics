@@ -8,7 +8,7 @@
     "docs"
   ],
   "scripts": {
-    "build": "tsc -p packages/core && tsc -p packages/charts && tsc -p packages/shapes && tsc -p packages/parity-analyze",
+    "build": "bun run --filter @office-graphics/core build && bun run --filter @office-graphics/charts build && bun run --filter @office-graphics/shapes build",
     "typecheck": "tsc --noEmit -p packages/core && tsc --noEmit -p packages/charts && tsc --noEmit -p packages/shapes && tsc --noEmit -p packages/parity-analyze",
     "test": "bun run test:core && bun run test:charts && bun run test:shapes",
     "test:core": "vitest run --config packages/core/vitest.config.ts",

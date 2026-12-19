@@ -9,7 +9,7 @@
  * canvas.
  */
 import { writeFileSync } from 'node:fs'
-import { resolvePreset, PRESET_NAMES } from 'core/shape/index.js'
+import { resolvePreset, PRESET_NAMES } from '@office-graphics/core/shape/index.js'
 import { shapeToCss } from '../src/render/css.js'
 
 const W = 168

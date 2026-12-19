@@ -18,14 +18,14 @@
  * `cornerStyle`, `custom`, or `adj` on a preset without a known guide
  * mapping) is written as `custGeom` of the resolved outline.
  */
-import { presetAdjToOoxml } from 'core/shape/index.js'
-import { toD } from 'core/path/to-d.js'
-import { arcsToCubics } from 'core/path/ops.js'
+import { presetAdjToOoxml } from '@office-graphics/core/shape/index.js'
+import { toD } from '@office-graphics/core/path/to-d.js'
+import { arcsToCubics } from '@office-graphics/core/path/ops.js'
 import type { BlipEffect, ColorSpec, CustomPath, Fill, FillToRect, LineEnd, PictureFill, ShapeSpec } from './spec.js'
-import { resolveColorSpec, toOoxmlColor } from 'core/color/index.js'
+import { resolveColorSpec, toOoxmlColor } from '@office-graphics/core/color/index.js'
 import { resolveGeometry } from './geometry.js'
 import { DEFAULT_FILL } from './render.js'
-import type { Effect, EffectDag, FillOverlay, InnerShadow, OuterShadow, PresetShadow, RectAlign, Reflection } from 'core/effect/types.js'
+import type { Effect, EffectDag, FillOverlay, InnerShadow, OuterShadow, PresetShadow, RectAlign, Reflection } from '@office-graphics/core/effect/types.js'
 
 export type DrawingMLGeometry =
   | { preset: string; av?: Record<string, number> }

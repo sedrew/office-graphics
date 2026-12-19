@@ -312,7 +312,7 @@ Removed (duplicated / superseded):
 
 - `tests/shape-diff.ts` — byte-identical to `parity-analyze/src/shape-diff.ts`.
   `cases.test.ts` / `fit-adj.ts` / `fuzz-adj-report.ts` now
-  `import { analyzeShapeDiff, formatShapeDiff } from 'parity-analyze'`.
+  `import { analyzeShapeDiff, formatShapeDiff } from '@office-graphics/parity-analyze'`.
 - `tests/render-png.ts` — replaced by a 3-line local `svgToPng` over
   `renderSvg` + `encodePng` from `parity-analyze` (shapes carry no text, so no
   font pinning).

@@ -166,3 +166,13 @@ packages/shapes/SHAPES.md
 
 # local Claude Code settings (machine paths)
 .claude/
+
+# scratch renders / exports dropped at the repo root while debugging
+/*.png
+/*.pdf
+
+# pack-manifest.mjs backup (exists only while packing)
+.package.json.pack-backup
+
+# release workflow tarballs
+.release/

@@ -12,9 +12,9 @@
  * ≈ 0.1 off PowerPoint's own lighting. Mesh lines and band contours are
  * #4472C4 0.75 pt; a wireframe draws only those.
  */
-import type { Box, PathCmd } from 'core/geometry/types.js'
-import { linearScale } from 'core/geometry/scale.js'
-import { projectCube, type Vec3 } from 'core/geometry/view3d.js'
+import type { Box, PathCmd } from '@office-graphics/core/geometry/types.js'
+import { linearScale } from '@office-graphics/core/geometry/scale.js'
+import { projectCube, type Vec3 } from '@office-graphics/core/geometry/view3d.js'
 import type { MeasureText } from '../../measure/text.js'
 import type { Stroke, Surface } from '../../surface/types.js'
 import type { ChartModel } from '../../resolve.js'

@@ -5,7 +5,7 @@
  * one `<defs>` entry, ids are assigned in first-seen order. Coordinates are
  * rounded to 3 dp (`num`) so snapshots are stable across platforms.
  */
-import type { Box, Pt, PathCmd } from 'core/geometry/types.js'
+import type { Box, Pt, PathCmd } from '@office-graphics/core/geometry/types.js'
 import type {
   Corners,
   DrawMeta,
@@ -18,9 +18,9 @@ import type {
   Transform,
 } from './types.js'
 import { num, pathToD } from './path.js'
-import { svgDashArray, compoundStrokes, lineEndGeometry, pathEnds, trimPathEnds } from 'core/shape/index.js'
-import { officeGradientStops } from 'core/color/index.js'
-import { pathBBox } from 'core/path/ops.js'
+import { svgDashArray, compoundStrokes, lineEndGeometry, pathEnds, trimPathEnds } from '@office-graphics/core/shape/index.js'
+import { officeGradientStops } from '@office-graphics/core/color/index.js'
+import { pathBBox } from '@office-graphics/core/path/ops.js'
 import { paintColor } from './types.js'
 import { linearPaint, pathPaint, patternPaint, picturePaint, type PaintOut } from './paint-svg.js'
 

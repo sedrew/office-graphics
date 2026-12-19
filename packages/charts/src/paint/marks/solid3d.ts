@@ -12,8 +12,8 @@
  * light from the front-left (PowerPoint 16.93: a cylinder is lightest left of
  * centre and darkest on its right limb).
  */
-import type { PathCmd, Pt } from 'core/geometry/types.js'
-import type { Projection3D, Vec3 } from 'core/geometry/view3d.js'
+import type { PathCmd, Pt } from '@office-graphics/core/geometry/types.js'
+import type { Projection3D, Vec3 } from '@office-graphics/core/geometry/view3d.js'
 import type { Surface } from '../../surface/types.js'
 import { shift } from '../../theme.js'
 

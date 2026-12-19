@@ -8,7 +8,7 @@ import { describe, test, expect } from 'vitest'
 import { renderChartSVG, type Axis, type ChartSpec } from '../src/index.js'
 import { resolveChart } from '../src/resolve.js'
 import { compileFormat } from '../src/numfmt.js'
-import { timeSlots, toSerial } from 'core/geometry/time.js'
+import { timeSlots, toSerial } from '@office-graphics/core/geometry/time.js'
 
 type Opts = { cat?: Partial<Axis>; val?: Partial<Axis>; vals?: number[]; extra?: Partial<ChartSpec>; type?: 'bar' | 'line' }
 const spec = (o: Opts = {}): ChartSpec => ({

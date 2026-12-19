@@ -4,8 +4,8 @@
  * the radial tick labels OVER them (`drawRadarAxis`) — on a filled radar the
  * axis and its numbers stay readable across the polygons.
  */
-import { polar } from 'core/geometry/arc.js'
-import type { RadarGeometry } from 'core/geometry/radar.js'
+import { polar } from '@office-graphics/core/geometry/arc.js'
+import type { RadarGeometry } from '@office-graphics/core/geometry/radar.js'
 import type { MeasuredText } from '../../measure/text.js'
 import type { Stroke, Surface } from '../../surface/types.js'
 

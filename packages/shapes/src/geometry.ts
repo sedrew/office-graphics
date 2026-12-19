@@ -5,11 +5,11 @@
  * `core` corner profile; everything else is a straight pass-through to
  * `resolvePreset`.
  */
-import { resolvePreset, paintPaths, type ResolvedShape } from 'core/shape/index.js'
-import type { CornerProfile } from 'core/shape/index.js'
-import type { PathCmd, Box } from 'core/geometry/types.js'
-import { resolveEffects, type ResolvedEffects } from 'core/effect/index.js'
-import { transformPath } from 'core/path/index.js'
+import { resolvePreset, paintPaths, type ResolvedShape } from '@office-graphics/core/shape/index.js'
+import type { CornerProfile } from '@office-graphics/core/shape/index.js'
+import type { PathCmd, Box } from '@office-graphics/core/geometry/types.js'
+import { resolveEffects, type ResolvedEffects } from '@office-graphics/core/effect/index.js'
+import { transformPath } from '@office-graphics/core/path/index.js'
 import type { CornerStyle, ShapeSpec } from './spec.js'
 
 const PROFILE: Record<CornerStyle, CornerProfile> = {

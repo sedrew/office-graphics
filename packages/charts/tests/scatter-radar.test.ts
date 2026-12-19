@@ -2,8 +2,8 @@
  * scatter-radar.test.ts — M7: scatter, bubble, radar.
  */
 import { describe, test, expect } from 'vitest'
-import { radarGeometry, radarAngles } from 'core/geometry/radar.js'
-import { flatExtent } from 'core/geometry/domain.js'
+import { radarGeometry, radarAngles } from '@office-graphics/core/geometry/radar.js'
+import { flatExtent } from '@office-graphics/core/geometry/domain.js'
 import { renderChartSVG, resolveChart, type ChartSpec } from '../src/index.js'
 
 describe('geometry', () => {

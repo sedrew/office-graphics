@@ -6,8 +6,8 @@
  * Standard areas are semi-transparent so overlapping series stay legible;
  * stacked areas are opaque bands.
  */
-import type { Box, Pt } from 'core/geometry/types.js'
-import { areaPath, linePath, smoothPath } from 'core/geometry/spline.js'
+import type { Box, Pt } from '@office-graphics/core/geometry/types.js'
+import { areaPath, linePath, smoothPath } from '@office-graphics/core/geometry/spline.js'
 import type { Paint, Stroke, Surface } from '../../surface/types.js'
 
 export interface AreaMarkInput {

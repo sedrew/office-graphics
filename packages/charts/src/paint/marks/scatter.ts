@@ -7,8 +7,8 @@
  * instead of the marker glyph — with `bubble` in the series' own paint
  * (fill alpha / gradient, outline), as PowerPoint does.
  */
-import type { Box, Pt } from 'core/geometry/types.js'
-import { linePath, smoothPath } from 'core/geometry/spline.js'
+import type { Box, Pt } from '@office-graphics/core/geometry/types.js'
+import { linePath, smoothPath } from '@office-graphics/core/geometry/spline.js'
 import type { Paint, Stroke, Surface } from '../../surface/types.js'
 import { drawMarker, type MarkerStyle } from './line.js'
 

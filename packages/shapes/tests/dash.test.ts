@@ -10,8 +10,8 @@
 import { describe, test, expect } from 'vitest'
 import { renderShapeSVG, toDrawingML } from '../src/index.js'
 import type { Stroke } from '../src/spec.js'
-import { MIN_SVG_DASH, positiveDashArray, svgDashLengths } from 'core/shape/dash.js'
-import { svgDashArray } from 'core/shape/index.js'
+import { MIN_SVG_DASH, positiveDashArray, svgDashLengths } from '@office-graphics/core/shape/dash.js'
+import { svgDashArray } from '@office-graphics/core/shape/index.js'
 
 const dashOf = (stroke: Stroke): number[] | null => {
   const m = renderShapeSVG({ preset: 'rect', w: 100, h: 50, stroke }).svg.match(/stroke-dasharray="([^"]*)"/)

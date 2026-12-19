@@ -5,7 +5,7 @@
  * renderers emit byte-identical path data. This module keeps the historical
  * names (`pathToD`, `num`) that the rest of `charts` imports.
  */
-import { toD, num } from 'core/path/to-d.js'
+import { toD, num } from '@office-graphics/core/path/to-d.js'
 
 export { num }
 

@@ -7,8 +7,8 @@
  * right with zero configuration.
  */
 
-import { resolveColorSpec, type ColorContext, type ColorSpec } from 'core/color/index.js'
-import { dashLengths } from 'core/shape/index.js'
+import { resolveColorSpec, type ColorContext, type ColorSpec } from '@office-graphics/core/color/index.js'
+import { dashLengths } from '@office-graphics/core/shape/index.js'
 import type { Line } from './spec.js'
 import type { Stroke } from './surface/types.js'
 export interface ChartTheme {

@@ -12,7 +12,7 @@ Angle slots of `ShapeSpec.adj` are degrees, clockwise, but the zero differs by p
 | `pie`, `chord`, `blockArc`, `arc2` | 0, 1 | **12 o'clock** | hand-built on `annularSector`, which counts from 12 o'clock; the exporter subtracts 90° (`presetAdjToOoxml`) |
 
 So a gauge that draws its scale with `arc` and its zones with `blockArc` has to add 90° to the
-`blockArc` angles (pptx-report-service `new-gauge.tsx`, `blockArcAngle`). `arc2` became
+`blockArc` angles. `arc2` became
 definition-driven in a339586 but kept the 12 o'clock input through a wrapper, so the
 mismatch is now a public-API choice rather than a geometry limit.
 

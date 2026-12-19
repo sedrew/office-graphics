@@ -27,10 +27,10 @@
  * shadows and PowerPoint: the linearRGB default renders a translucent shadow
  * visibly lighter.
  */
-import type { Box, Pt } from 'core/geometry/types.js'
-import { officeGradientStops } from 'core/color/index.js'
+import type { Box, Pt } from '@office-graphics/core/geometry/types.js'
+import { officeGradientStops } from '@office-graphics/core/color/index.js'
 import { vectorEffectLayer, type VectorSilhouette } from './effect-vector.js'
-import { effectAffine, applyAffine, type Affine, type ResolvedEffects, type ResolvedShadow, type ResolvedDag, type ResolvedGlow, type ResolvedSoftEdge, type ResolvedFillOverlay } from 'core/effect/index.js'
+import { effectAffine, applyAffine, type Affine, type ResolvedEffects, type ResolvedShadow, type ResolvedDag, type ResolvedGlow, type ResolvedSoftEdge, type ResolvedFillOverlay } from '@office-graphics/core/effect/index.js'
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
 const n = (v: number) => (Object.is(Math.round(v * 1000) / 1000, -0) ? '0' : String(Math.round(v * 1000) / 1000))

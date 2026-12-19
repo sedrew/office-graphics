@@ -12,7 +12,7 @@
  * `params[]` (different shapes → different counts), `build(p) => ShapeSpec`.
  * Fill / stroke are fixed to pastel pink via FILL / STROKE.
  */
-import { renderShapeSVG, type ShapeSpec } from 'shapes'
+import { renderShapeSVG, type ShapeSpec } from '@office-graphics/shapes'
 
 export const FILL = {
   type: 'linearGradient' as const,

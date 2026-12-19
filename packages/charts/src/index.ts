@@ -52,7 +52,7 @@ export { SvgSurface } from './surface/svg.js'
 export type { Surface } from './surface/types.js'
 export { mockMeasure, createRichTextMeasure, createVyazMeasure } from './measure/text.js'
 export type { MeasureText, MeasuredText } from './measure/text.js'
-export * as geometry from 'core/geometry/index.js'
+export * as geometry from '@office-graphics/core/geometry/index.js'
 export type { LayoutDump } from './debug.js'
 
 export interface RenderOpts {

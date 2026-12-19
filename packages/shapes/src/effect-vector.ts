@@ -22,9 +22,9 @@
  * {@link buildVectorEffects} is the standalone form (no matrices: plain
  * offsets, the shape's own frame), the twin of `buildFilter`.
  */
-import type { Box } from 'core/geometry/types.js'
-import type { ResolvedEffects } from 'core/effect/index.js'
-import { blurredEdgeSteps, type EdgeSteps } from 'core/effect/steps.js'
+import type { Box } from '@office-graphics/core/geometry/types.js'
+import type { ResolvedEffects } from '@office-graphics/core/effect/index.js'
+import { blurredEdgeSteps, type EdgeSteps } from '@office-graphics/core/effect/steps.js'
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
 const n = (v: number) => (Object.is(Math.round(v * 1000) / 1000, -0) ? '0' : String(Math.round(v * 1000) / 1000))

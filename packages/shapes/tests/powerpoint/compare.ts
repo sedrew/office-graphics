@@ -16,7 +16,7 @@ import { readdirSync, readFileSync, writeFileSync, existsSync, mkdirSync, statSy
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import pixelmatch from 'pixelmatch'
-import { renderSvg, readPng, writePng, type Canvas } from 'parity-analyze'
+import { renderSvg, readPng, writePng, type Canvas } from '@office-graphics/parity-analyze'
 import {
   renderShapeSVG,
   toDrawingML,

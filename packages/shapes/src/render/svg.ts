@@ -4,9 +4,9 @@
  * Thin: lower the IR to `PathCmd[]` (`core`) then serialise. `import` this and
  * you don't pull the CSS encoder.
  */
-import { toD } from 'core/path/to-d.js'
-import { shapeToPath } from 'core/shape/render/path.js'
-import type { Shape } from 'core/shape/ir.js'
+import { toD } from '@office-graphics/core/path/to-d.js'
+import { shapeToPath } from '@office-graphics/core/shape/render/path.js'
+import type { Shape } from '@office-graphics/core/shape/ir.js'
 
 /** The `d` attribute string. */
 export const shapeToD = (s: Shape, precision = 3): string => toD(shapeToPath(s), precision)

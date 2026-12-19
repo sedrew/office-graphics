@@ -9,8 +9,8 @@
     "preview": "vitepress preview"
   },
   "dependencies": {
-    "shapes": "workspace:*",
-    "charts": "workspace:*"
+    "@office-graphics/charts": "workspace:*",
+    "@office-graphics/shapes": "workspace:*"
   },
   "devDependencies": {
     "vitepress": "^1.6.3",

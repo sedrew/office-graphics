@@ -2,7 +2,7 @@
  * marks.test.ts — M4 bars + M6 pie geometry and render output.
  */
 import { describe, test, expect } from 'vitest'
-import { pieSlices } from 'core/geometry/arc.js'
+import { pieSlices } from '@office-graphics/core/geometry/arc.js'
 import { renderChartSVG, type ChartSpec } from '../src/index.js'
 
 describe('pieSlices', () => {

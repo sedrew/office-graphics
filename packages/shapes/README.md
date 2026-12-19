@@ -1,20 +1,20 @@
-# shapes
+# @office-graphics/shapes
 
-MS Office auto-shape geometry rendered to SVG / path data. The shape-side twin
-of `charts`: a `ShapeSpec` struct in, a self-contained SVG string out.
+MS Office auto-shapes rendered to SVG (or CSS), and exported back to
+DrawingML. A `ShapeSpec` — preset name + PowerPoint-style adjust values +
+fill / line / effects — in, a self-contained SVG string out.
 
+```sh
+npm i @office-graphics/shapes
 ```
-ShapeSpec ─▶ core/shape (resolvePreset / emitRoundedRectPath / annularSector)
-          ─▶ PathCmd[]  ─▶ core/path/to-d  ─▶ <svg><path d="…"/></svg>
-```
 
-No OOXML parsing — `ShapeSpec` is a *struct*, the same relationship `charts`
-has with `ChartSpec`. Field names and defaults track PowerPoint.
+ESM-only, TypeScript declarations included, Node ≥ 18 / browsers / Bun / Deno.
+Depends on [`@office-graphics/core`](https://www.npmjs.com/package/@office-graphics/core).
 
-## Use
+## Quick start
 
 ```ts
-import { renderShapeSVG, roundedRect, squircle, donut } from 'shapes'
+import { renderShapeSVG, roundedRect, squircle, star, type ShapeSpec } from '@office-graphics/shapes'
 
 // PowerPoint-default rounded rectangle (radius = 1/6 of the short side)
 renderShapeSVG(roundedRect({ w: 200, h: 120 })).svg
@@ -22,54 +22,95 @@ renderShapeSVG(roundedRect({ w: 200, h: 120 })).svg
 // macOS / Figma continuous-corner look
 renderShapeSVG(squircle({ w: 200, h: 120, radius: 28 })).svg
 
-// drop shadow
-renderShapeSVG(roundedRect({
-  w: 160, h: 100, radius: 20,
-  effects: [{ kind: 'outerShadow', blurRad: 10, dist: 6, dir: 55, color: '#000', alpha: 0.35 }],
-})).svg
+// any of the 187 presets, with adjust values, fill, line and a drop shadow
+const spec: ShapeSpec = {
+  preset: 'rightArrow',
+  w: 240,
+  h: 120,
+  adj: [0.5, 0.5],
+  fill: { type: 'linearGradient', angle: 90, stops: [{ offset: 0, color: '#4472C4' }, { offset: 1, color: '#1F3864' }] },
+  stroke: { color: '#1F3864', width: 1.5 },
+  effects: [{ kind: 'outerShadow', blurRad: 10, dist: 6, dir: 45, color: '#000', alpha: 0.35 }],
+}
+const { svg } = renderShapeSVG(spec)
+
+renderShapeSVG(star({ w: 120, h: 120 })).svg
 ```
 
-Bring your own surface — these never touch SVG, so a pptx-assembly or canvas
-consumer can use them for layout only:
+### Geometry only
+
+These never touch SVG, so a pptx-assembly or canvas consumer can use them for
+layout:
 
 ```ts
-import { resolveGeometry, toPath } from 'shapes'
-const { path, textRect, effects } = resolveGeometry(spec)
+import { resolveGeometry, toPath, roundedRect } from '@office-graphics/shapes'
+
+const geom = resolveGeometry(roundedRect({ w: 200, h: 120 }))
+geom.path      // PathCmd[]
+geom.textRect  // the text box, shape-local
 ```
 
-## Corner styles (rect family)
+### Back to DrawingML
 
-| `cornerStyle` | Geometry | Notes |
-| --- | --- | --- |
-| `round` (default) | quarter-circle | PowerPoint `roundRect`. G1. |
-| `snip` | straight chamfer | PowerPoint `snipRect`. G0. |
-| `scoop` | concave quarter-circle | PowerPoint `round1Rect` dish. |
-| `smooth` | Bézier corner smoothing (`cornerSmoothing`, default 0.6) | Figma / iOS look. G2-ish. |
-| `squircle` | `smooth` at smoothing 1 | heaviest continuous corner. |
-| `sharp` | none | forces radius 0. |
+`toDrawingML(spec)` is the native-object twin of the SVG render: preset + the
+full `a:avLst` (or `a:custGeom`), fill, line and every effect, as a plain
+object ready to serialise into a slide.
 
-`corners: { tl?, tr?, br?, bl? }` selects which corners round; the builder picks
-the matching preset (`roundRect` / `round1Rect` / `round2SameRect` /
-`round2DiagRect`) so the `adj` semantics stay intact for a future OOXML mapping.
+```ts
+import { toDrawingML, roundedRect } from '@office-graphics/shapes'
 
-## Presets
-
-Friendly builders: `rect` `roundedRect` `squircle` `ellipse` `triangle`
-`chevron` `arrow` `donut` `pie` `star` `polygon`.
-
-The lower-level `resolvePreset(name, { w, h, adj, corner })` (re-exported from
-`core/shape`) covers the rest of the essential table — `PRESET_NAMES` lists
-them. The full ~187-preset OOXML catalogue is a future layer here.
-
-## Effects
-
-`core/effect` models shadow / glow / soft-edge / reflection and does the math
-(`dir`/`dist` → `dx`/`dy`, `blurRad` → `stdDev = blurRad/2`); `effect-svg.ts`
-turns the resolved numbers into a `<filter>`. Implemented: outer shadow(s),
-inner shadow, glow. `softEdge` / `reflection` are modelled but not yet emitted.
-
-## Test
-
-```bash
-bun run test:shapes
+const sp = toDrawingML(roundedRect({ w: 200, h: 120, radius: 20 }))
 ```
+
+## Features
+
+- **Presets** — all 187 ECMA-376 presets plus `snipRect` / `cube2` / `arc2`
+  aliases. Friendly builders: `rect`, `roundedRect`, `squircle`, `ellipse`,
+  `triangle`, `chevron`, `arrow`, `donut`, `pie`, `star`, `polygon`;
+  `resolvePreset` / `PRESET_NAMES` for the rest.
+- **Corner styles** for the rect family: `round` (PowerPoint `roundRect`),
+  `snip`, `scoop`, `smooth` (Bézier corner smoothing), `squircle`, `sharp`;
+  `corners: { tl, tr, br, bl }` picks the matching preset.
+- **Fills** — solid, linear (`scaled` / `tile` / `rotWithShape`), path
+  gradients (`circle` / `rect` / `shape`), the 54 pattern presets, pictures
+  (stretch / crop / tile + the 17 `a:blip` effects), group fill.
+- **Lines** — dashes (preset + custom), compound lines, alignment, joins, caps,
+  arrow ends, gradient / pattern lines.
+- **Effects** — outer / inner / preset shadows, glow, soft edge, blur,
+  reflection, fill overlay and `effectDag`, measured on PowerPoint.
+  `RenderOpts.effects: 'vector'` draws glow and shadows without SVG filters
+  (for svg-to-pdfkit / PDF).
+- **3-D faces** — cube / bevel / can shading regions.
+- **CSS** — `shapeToCss` / `pathToCss`: `border-radius`, exact `polygon()` or
+  `path()` clip.
+
+## Preset guide and handle API
+
+Re-exported from `@office-graphics/core`:
+
+| Export | What |
+| --- | --- |
+| `presetAdjToOoxml(name, adj)` | public `adj[]` → the full `a:avLst` |
+| `presetAdjFromOoxml(name, guides)` | `a:avLst` → `adj[]` (the inverse) |
+| `presetGuideSlots(name)` | slot → guide name + kind |
+| `HAND_BUILT_GUIDES` | the slot table of the hand-built presets (read-only) |
+| `presetHandles(name, { w, h, adj })` | `a:ahLst`: position / ranges, `avIndex`, public `slot` |
+| `presetAngleSlots`, `adjFromDrawingMLAngles`, `adjToDrawingMLAngles` | angle-slot conversion |
+
+```ts
+import { presetAdjFromOoxml, presetHandles } from '@office-graphics/shapes'
+
+presetAdjFromOoxml('roundRect', { adj: 25000 })  // [0.25]
+presetHandles('roundRect', { w: 200, h: 120 })    // [{ kind: 'xy', pos: { x: 20, y: 0 }, x: { guide: 'adj', slot: 0, … } }]
+```
+
+## Known limitations
+
+- Polar adjust handles use the shape centre as the pole (LibreOffice's
+  reading); not verified in PowerPoint.
+- `RenderOpts.effects: 'vector'` covers glow and shadows; blur, soft edge and
+  `effectDag` stay SVG filters.
+
+## License
+
+Apache-2.0

@@ -25,8 +25,8 @@ export default defineConfig({
   },
 
   vite: {
-    // `shapes`, `charts` and `core` are workspace packages shipped as TS
-    // source — Vite transpiles them on the fly, no separate build step needed.
-    ssr: { noExternal: ['shapes', 'charts', 'core'] },
+    // In the repo the workspace packages export their TS source (`src/`) —
+    // Vite transpiles them on the fly, no separate build step needed.
+    ssr: { noExternal: ['@office-graphics/shapes', '@office-graphics/charts', '@office-graphics/core'] },
   },
 })

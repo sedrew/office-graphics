@@ -8,7 +8,7 @@
 import { describe, test, expect } from 'vitest'
 import { renderChartSVG, type ChartSpec } from '../src/index.js'
 import { drawSolid, taper } from '../src/paint/marks/solid3d.js'
-import { projectCube } from 'core/geometry/view3d.js'
+import { projectCube } from '@office-graphics/core/geometry/view3d.js'
 
 type Shape = 'box' | 'cylinder' | 'cone' | 'coneToMax' | 'pyramid' | 'pyramidToMax'
 const chart = (shape: Shape, grouping: 'clustered' | 'stacked' = 'clustered', series?: object[]): ChartSpec => ({

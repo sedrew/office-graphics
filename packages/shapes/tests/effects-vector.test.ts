@@ -5,7 +5,7 @@
  * (mean |Δ| < 1 / 255 on outer, inner, glow, hard and stroked cases).
  */
 import { describe, test, expect } from 'vitest'
-import { renderSvg } from 'parity-analyze'
+import { renderSvg } from '@office-graphics/parity-analyze'
 import { renderShapeSVG, blurredEdgeSteps, probit } from '../src/index.js'
 import type { ShapeSpec } from '../src/spec.js'
 

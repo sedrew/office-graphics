@@ -5,7 +5,7 @@
  *   bun packages/shapes/examples/gen-css-shapes.ts   → css-shapes.html
  */
 import { writeFileSync } from 'node:fs'
-import { shape, SHAPE_NAMES, type ShapeName } from 'core/shape/library.js'
+import { shape, SHAPE_NAMES, type ShapeName } from '@office-graphics/core/shape/library.js'
 import { shapeToCss } from '../src/render/css.js'
 
 const W = 200
@@ -69,7 +69,7 @@ ${cards}
 </div>`
 
 writeFileSync(new URL('./css-shapes.html', import.meta.url), html)
-console.log('wrote packages/core/examples/css-shapes.html')
+console.log('wrote packages/shapes/examples/css-shapes.html')
 
 function escapeHtml(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')

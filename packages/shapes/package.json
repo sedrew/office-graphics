@@ -1,18 +1,74 @@
 {
-  "name": "shapes",
+  "name": "@office-graphics/shapes",
   "version": "0.1.0",
-  "private": true,
+  "description": "MS Office auto-shapes (all 187 presets, fills, lines, effects) rendered to SVG / CSS, and exported back to DrawingML.",
+  "keywords": [
+    "drawingml",
+    "ooxml",
+    "office",
+    "powerpoint",
+    "autoshape",
+    "shapes",
+    "svg",
+    "pptx",
+    "preset-geometry"
+  ],
+  "license": "Apache-2.0",
+  "author": "sedrew",
+  "homepage": "https://github.com/sedrew/office-graphics/tree/main/packages/shapes#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sedrew/office-graphics.git",
+    "directory": "packages/shapes"
+  },
+  "bugs": {
+    "url": "https://github.com/sedrew/office-graphics/issues"
+  },
   "type": "module",
-  "dependencies": {
-    "core": "workspace:*"
-  },
-  "devDependencies": {
-    "parity-analyze": "workspace:*",
-    "pixelmatch": "^7.2.0"
-  },
+  "sideEffects": false,
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
+    "./package.json": "./package.json",
     "./*.js": "./src/*.ts",
     "./*": "./src/*"
+  },
+  "files": [
+    "dist",
+    "CHANGELOG.md"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "publishConfig": {
+    "access": "public",
+    "main": "./dist/index.js",
+    "module": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./package.json": "./package.json",
+      "./*.js": {
+        "types": "./dist/*.d.ts",
+        "default": "./dist/*.js"
+      },
+      "./*": "./dist/*"
+    }
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.json",
+    "prepack": "bun run build && node ../../scripts/pack-manifest.mjs swap",
+    "postpack": "node ../../scripts/pack-manifest.mjs restore"
+  },
+  "dependencies": {
+    "@office-graphics/core": "workspace:^"
+  },
+  "devDependencies": {
+    "@office-graphics/parity-analyze": "workspace:*",
+    "pixelmatch": "^7.2.0"
   }
 }

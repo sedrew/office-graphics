@@ -7,8 +7,8 @@
  * (→ pdf-lib ops) is then one new file, with `geometry/` and `paint/`
  * untouched.
  */
-import type { Box, Pt, PathCmd } from 'core/geometry/types.js'
-import type { Compound, LineEnd, FillToRect, TileAlign } from 'core/shape/index.js'
+import type { Box, Pt, PathCmd } from '@office-graphics/core/geometry/types.js'
+import type { Compound, LineEnd, FillToRect, TileAlign } from '@office-graphics/core/shape/index.js'
 
 export interface SolidPaint {
   kind: 'solid'

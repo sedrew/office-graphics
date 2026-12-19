@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, reactive, ref, onMounted, onBeforeUnmount } from 'vue'
-import { renderShapeSVG, type ShapeSpec } from 'shapes'
+import { renderShapeSVG, type ShapeSpec } from '@office-graphics/shapes'
 import { GROUPS, ALL_SHAPES, type ShapeDef } from '../shapes.catalog'
 
 /* ── state ────────────────────────────────────────────────────────────── */

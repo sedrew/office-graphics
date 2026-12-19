@@ -4,8 +4,8 @@
  * Drawn before the marks and axes. Minor first (so majors sit on top).
  * Coordinates are snapped for crisp 1pt lines.
  */
-import type { Box } from 'core/geometry/types.js'
-import { crisp } from 'core/geometry/snap.js'
+import type { Box } from '@office-graphics/core/geometry/types.js'
+import { crisp } from '@office-graphics/core/geometry/snap.js'
 import type { Stroke, Surface } from '../../surface/types.js'
 
 export interface GridlinesInput {

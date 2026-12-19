@@ -6,7 +6,7 @@
  * passed — zero cost otherwise. An agent reads this next to the per-element
  * diff report to see *why* a component is off ("plot x = 68 / detected 56").
  */
-import type { Box } from 'core/geometry/types.js'
+import type { Box } from '@office-graphics/core/geometry/types.js'
 
 export interface LayoutDump {
   chart: { w: number; h: number }
