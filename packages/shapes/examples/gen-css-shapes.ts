@@ -69,7 +69,7 @@ ${cards}
 </div>`
 
 writeFileSync(new URL('./css-shapes.html', import.meta.url), html)
-console.log('wrote packages/core/examples/css-shapes.html')
+console.log('wrote packages/shapes/examples/css-shapes.html')
 
 function escapeHtml(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
