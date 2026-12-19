@@ -225,15 +225,36 @@ function maxIntervals(
   return Math.min(span.horizontalCap ?? cap, cap, Math.max(1, Math.floor(span.horizontal / (1.75 * chars * 0.55 * fs))))
 }
 
+/**
+ * A bubble chart's automatic axes cover the data ± this fraction of its
+ * largest magnitude, before the usual Excel bounds — whatever the bubble
+ * sizes (PowerPoint object model, 24 bubble charts: x 10…42 → 0…50, 10…44 →
+ * 0…60 with big or small bubbles at the max; 4.8…94.8 → −20…120).
+ */
+export const BUBBLE_AXIS_PAD = 0.1
+
 export function buildValueAxis(
   spec: SpecAxis | undefined,
   lo: number,
   hi: number,
   pos: 'l' | 'r' | 't' | 'b',
   theme: ChartTheme,
-  opts: { forcesZero?: boolean; percent?: boolean; majorGridDefault?: boolean; span?: AxisSpan; headroom?: boolean } = {},
+  opts: {
+    forcesZero?: boolean
+    percent?: boolean
+    majorGridDefault?: boolean
+    span?: AxisSpan
+    headroom?: boolean
+    /** A bubble chart's axis: the data range ± 10 % of its largest magnitude (`BUBBLE_AXIS_PAD`). */
+    bubble?: boolean
+  } = {},
 ): ResolvedValueAxis {
   const s = spec ?? ({ id: 0, kind: 'val', axPos: pos } as SpecAxis)
+  if (opts.bubble && Number.isFinite(lo) && Number.isFinite(hi)) {
+    const pad = BUBBLE_AXIS_PAD * Math.max(Math.abs(lo), Math.abs(hi))
+    lo -= pad
+    hi += pad
+  }
   const lb = s.scaling?.logBase
   const logBase = lb != null && lb >= 2 ? lb : null
   const nd = logBase
@@ -251,6 +272,7 @@ export function buildValueAxis(
         maxIntervals(s, hi, pos, theme, opts.span),
         opts.forcesZero ?? false,
         opts.headroom ?? true,
+        opts.bubble ?? false,
       )
   const min = s.scaling?.min ?? nd.min
   const max = s.scaling?.max ?? nd.max
@@ -335,6 +357,7 @@ export function resolveAxes(
     const ys = [...plot.series.flatMap((s) => s.y ?? []), ...(extra?.y ?? [])]
     const [xlo, xhi] = flatExtent(xs)
     const [ylo, yhi] = flatExtent(ys)
+    const bubble = plot.series.some((s) => s.size && s.size.length > 0)
     const xSpec = specAxes.find((a) => a.axPos === 'b' || a.axPos === 't')
     const ySpec = specAxes.find((a) => a.axPos === 'l' || a.axPos === 'r')
     return {
@@ -343,8 +366,8 @@ export function resolveAxes(
       value2: null,
       xy: {
         // only the y axis carries gridlines unless the x axis asks for them
-        x: buildValueAxis(xSpec, xlo, xhi, 'b', theme, { majorGridDefault: false, span }),
-        y: buildValueAxis(ySpec, ylo, yhi, 'l', theme, { majorGridDefault: true, span }),
+        x: buildValueAxis(xSpec, xlo, xhi, 'b', theme, { majorGridDefault: false, span, bubble }),
+        y: buildValueAxis(ySpec, ylo, yhi, 'l', theme, { majorGridDefault: true, span, bubble }),
       },
     }
   }

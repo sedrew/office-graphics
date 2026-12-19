@@ -4,6 +4,7 @@
  */
 import { describe, test, expect } from 'vitest'
 import { renderChartSVG, fontLineHeight, registerFontLineHeight, type ChartSpec } from '../src/index.js'
+import { resolveChart } from '../src/resolve.js'
 
 const layer = (svg: string, name: string): string => {
   const at = svg.indexOf(`<g data-layer="${name}"`)
@@ -402,5 +403,54 @@ describe('category labels keep the tick room with no tick marks (PowerPoint)', (
     expect(none.layout!.plotArea!.x).toBeCloseTo(out.layout!.plotArea!.x, 3)
     expect(labelXs(none.svg)).toEqual(labelXs(out.svg))
     expect(labelXs(none.svg).length).toBe(3)
+  })
+})
+
+describe('bubble axes: data ± 10 % of the largest magnitude (PowerPoint object model)', () => {
+  const axesOf = (x: number[], y: number[], size: number[], w = 600, h = 300) =>
+    resolveChart(
+      {
+        legend: false,
+        title: false,
+        plotArea: {
+          plots: [{ type: 'scatter', axIds: [0, 1], series: [{ tx: 'S', x, y, size }] }],
+          axes: [
+            { id: 0, kind: 'val', axPos: 'b', crossAx: 1 },
+            { id: 1, kind: 'val', axPos: 'l', crossAx: 0 },
+          ],
+        },
+      } as ChartSpec,
+      undefined,
+      { width: w, height: h },
+    ).axes.xy!
+  // [x data, y data, sizes] → PowerPoint's x / y MinimumScale … MaximumScale
+  const measured: [number[], number[], number[], [number, number], [number, number]][] = [
+    [[10, 20, 30, 42], [10, 20, 30, 40], [1, 1, 1, 10], [0, 50], [0, 50]],
+    [[10, 20, 30, 44], [10, 20, 30, 40], [10, 10, 10, 1], [0, 60], [0, 50]],
+    [[10, 20, 30, 46], [10, 20, 30, 40], [1, 1, 1, 10], [0, 60], [0, 50]],
+    [[94.8, 39.5, 4.8, 82.1, 9.4], [35, 54.6, 12.9, 5.2, 25.1], [12.8, 28, 3.9, 28.7, 47.4], [-20, 120], [-10, 70]],
+    [[90, 78, 87.5, 79.8, 39.2, 39.9], [6.2, 38.1, 3.7, 4, 12.5, 9.7], [17.7, 3.6, 1, 8.4, 6, 18.8], [0, 120], [-5, 45]],
+  ]
+  test.each(measured)('x %j y %j', (x, y, size, wx, wy) => {
+    const a = axesOf(x, y, size)
+    expect(a.x.domain).toEqual(wx)
+    expect(a.y.domain).toEqual(wy)
+  })
+  test('a plain scatter keeps the ordinary bounds', () => {
+    const plain = resolveChart(
+      {
+        legend: false,
+        plotArea: {
+          plots: [{ type: 'scatter', axIds: [0, 1], series: [{ tx: 'S', x: [10, 20, 30, 44], y: [10, 20, 30, 40] }] }],
+          axes: [
+            { id: 0, kind: 'val', axPos: 'b', crossAx: 1 },
+            { id: 1, kind: 'val', axPos: 'l', crossAx: 0 },
+          ],
+        },
+      } as ChartSpec,
+      undefined,
+      { width: 600, height: 300 },
+    ).axes.xy!
+    expect(plain.x.domain).toEqual([0, 50])
   })
 })
