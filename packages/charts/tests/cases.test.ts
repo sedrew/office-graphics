@@ -10,7 +10,7 @@
  *   bun run test:cases            # verify
  *   bun run test:cases:update     # (re)generate expected.svg + expected.png
  */
-import { describe, test, expect, beforeAll } from 'vitest'
+import { describe, test as vitestTest, expect, beforeAll } from 'vitest'
 import {
   readdirSync,
   readFileSync,
@@ -27,7 +27,7 @@ import pixelmatch from 'pixelmatch'
 import { PNG } from 'pngjs'
 import { renderChartSVG, type ChartSpec } from '../src/index.js'
 import { createVyazMeasure, type MeasureText } from '../src/measure/text.js'
-import { registerTestFonts } from './fonts.js'
+import { registerTestFonts, fontAvailable } from './fonts.js'
 import { svgToPng, FONTS_PINNED } from './render-png.js'
 import { analyzeDiff } from './diff-analyze.js'
 
@@ -110,10 +110,14 @@ function diffDir(dir: string): string {
 }
 
 describe('cases', () => {
-  if (cases.length === 0) test('no cases found', () => expect(DIR).toBeTruthy())
+  if (cases.length === 0) vitestTest('no cases found', () => expect(DIR).toBeTruthy())
 
   for (const { name, dir } of cases) {
     const input = JSON.parse(readFileSync(resolve(dir, 'input.json'), 'utf8')) as CaseInput
+    // Goldens rendered with a machine-local font (see fonts.ts) can't be
+    // reproduced where that font isn't installed — skip instead of failing.
+    const missingFont = !fontAvailable(input.theme?.fontFamily)
+    const test = missingFont ? vitestTest.skip : vitestTest
 
     test(`${name} — SVG snapshot`, () => {
       const svg = render(input)
