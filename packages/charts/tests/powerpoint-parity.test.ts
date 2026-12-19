@@ -482,3 +482,49 @@ describe('bubble axes: data ± 10 % of the largest magnitude (PowerPoint object 
     expect(plain.x.domain).toEqual([0, 50])
   })
 })
+
+describe('horizontal-axis labels: first baseline 5/3 · ascent · fs below the axis (PowerPoint, 8–24 pt, 4 fonts)', () => {
+  /** [baseline y, x] of each label in a layer: its group's translate + the text's own y. */
+  const baselines = (svg: string, name: string) =>
+    [...layer(svg, name).matchAll(/<g transform="translate\(([-\d.]+) ([-\d.]+)\)"[^>]*>\s*<text x="[-\d.]+" y="([-\d.]+)"[^>]*>([^<]*)</g)].map(
+      (m) => ({ x: Number(m[1]), y: Number(m[2]) + Number(m[3]), text: m[4] }),
+    )
+  const at = (fontFamily: string, fontSize: number, barDir: 'col' | 'bar', majorTickMark: 'out' | 'none' = 'out') => {
+    const spec = cartesian({ type: 'bar', barDir, grouping: 'clustered', series: [{ tx: 'S', val: [1, 2, 3] }] }, ['Alpha', 'Beta', 'Gamma'])
+    const axes = spec.plotArea.axes! as { axPos: string; majorTickMark?: string }[]
+    if (barDir === 'bar') ((axes[0].axPos = 'l'), (axes[1].axPos = 'b'))
+    for (const a of axes) a.majorTickMark = majorTickMark
+    return renderChartSVG(spec, { width: 480, height: 300, theme: { fontFamily, fontSize }, debug: true })
+  }
+
+  test.each([
+    // [font, size, PowerPoint's baseline below the plot (pt)]
+    ['Unifont', 8, 11.65],
+    ['Unifont', 10, 14.87],
+    ['Unifont', 24, 35.06],
+    ['Calibri', 10, 16.41],
+    ['Arial', 14, 21.5],
+    ['Times New Roman', 24, 35.16],
+  ] as const)('category labels under columns: %s %i pt', (font, fs, ppt) => {
+    const r = at(font, fs, 'col')
+    const plot = r.layout!.plotArea!
+    const ys = baselines(r.svg, 'category-axis').map((l) => l.y - (plot.y + plot.h))
+    expect(ys.length).toBe(3)
+    for (const y of ys) expect(Math.abs(y - ppt)).toBeLessThan(0.6)
+    // tick marks do not move them
+    const none = at(font, fs, 'col', 'none')
+    expect(baselines(none.svg, 'category-axis').map((l) => l.y)).toEqual(baselines(r.svg, 'category-axis').map((l) => l.y))
+  })
+
+  test('horizontal bars: value labels under the plot as category labels; category labels u·fs left of the axis', () => {
+    const r = at('Unifont', 12, 'bar')
+    const plot = r.layout!.plotArea!
+    const vals = baselines(r.svg, 'value-axis')
+    expect(vals.length).toBeGreaterThan(2)
+    // PowerPoint: 18.10 pt at 12 pt Unifont
+    for (const l of vals) expect(Math.abs(l.y - (plot.y + plot.h) - 18.1)).toBeLessThan(0.7)
+    // mockMeasure: "Alpha" at 12 pt = 30 wide; PowerPoint: its right edge 9.5 pt left of the plot
+    const alpha = baselines(r.svg, 'category-axis').find((l) => l.text === 'Alpha')!
+    expect(plot.x - (alpha.x + 30)).toBeCloseTo(9.5, 3)
+  })
+})

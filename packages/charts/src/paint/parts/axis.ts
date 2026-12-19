@@ -16,7 +16,7 @@ import type { Surface, TextRunLike } from '../../surface/types.js'
 import { DEFAULTS } from '../../spec.js'
 import type { ResolvedCategoryAxis, ResolvedValueAxis } from '../../resolve-axes.js'
 import { rotatedExtent, rotatedOrigin } from './rotated.js'
-import { labelUnit, titleLine } from '../../font-metrics.js'
+import { fontMetrics, labelUnit, titleLine } from '../../font-metrics.js'
 
 const TICK = 4
 /** Minor tick length (measured 0.64 × the major tick). */
@@ -288,6 +288,7 @@ export function drawValueAxisH(
     }
   }
   const labelTop = baseY + (tickOut ? TICK : 0) + LABEL_GAP
+  const labelBox = (m: MeasuredText) => baseY + underLabelGap(axis, m)
   for (let i = 0; i < axis.ticks.length; i++) {
     const x = crisp(scale(axis.ticks[i]), 1)
     if ((tickOut || tickIn) && s) {
@@ -296,7 +297,7 @@ export function drawValueAxisH(
     const m = layout.labels[i]
     if (m && axis.labelRotation)
       surface.text(m.layout, underLabelOrigin(m, axis.labelRotation, x, labelTop), { rotate: axis.labelRotation })
-    else if (m) surface.text(m.layout, { x: x - m.w / 2, y: labelTop })
+    else if (m) surface.text(m.layout, { x: x - m.w / 2, y: labelBox(m) })
   }
   if (axis.title && layout.titleM) {
     const m = layout.titleM
@@ -365,6 +366,26 @@ export function layoutCategoryAxis(
  */
 function categoryLabelGap(axis: ResolvedCategoryAxis): number {
   return TICK + LABEL_GAP * axis.labelOffset
+}
+
+/**
+ * Unrotated tick labels on a horizontal axis (category or value): PowerPoint
+ * puts their first baseline 5/3 · ascent · fs from the axis line, tick marks
+ * or not (16.x, 8–24 pt Unifont / Calibri / Arial / Times New Roman: within
+ * 0.5 pt). Returns the distance from the axis to the label box's near edge;
+ * `lblOffset` past 100 % adds its 3 pt per 100 % as before.
+ */
+function underLabelGap(axis: { tickLabel: Omit<TextRunLike, 'text'>; labelOffset?: number }, m: MeasuredText): number {
+  const fs = axis.tickLabel.fontSize ?? DEFAULTS.axisFontSize
+  const base = (5 / 3) * fontMetrics(axis.tickLabel.fontFamily).ascent * fs
+  const first = m.layout.spans[0]?.y ?? m.ascent
+  return base - first + LABEL_GAP * ((axis.labelOffset ?? 1) - 1)
+}
+
+/** Vertical-axis category labels: the near edge u·fs from the axis, as value labels. */
+function sideCategoryGap(axis: ResolvedCategoryAxis): number {
+  const fs = axis.tickLabel.fontSize ?? DEFAULTS.axisFontSize
+  return labelUnit(axis.tickLabel.fontFamily) * fs + LABEL_GAP * (axis.labelOffset - 1)
 }
 
 /** Top of the category tick labels under a plot. */
@@ -458,11 +479,12 @@ export function drawCategoryAxis(
     const h = rot ? rotatedExtent(m.w, m.h, rot).h : m.h
     const top = down ? at.labelEdge + gap : at.labelEdge - gap - h
     if (!rot) {
+      const near = underLabelGap(axis, m)
       // `c:lblAlgn`: centred on the category, or flush with its slot's start / end
       const half = Math.abs((boundaries[1] ?? anchors[i]) - (boundaries[0] ?? anchors[i])) / 2
       const x =
         axis.labelAlign === 'l' ? anchors[i] - half : axis.labelAlign === 'r' ? anchors[i] + half - m.w : anchors[i] - m.w / 2
-      surface.text(m.layout, { x, y: top }, undefined, meta)
+      surface.text(m.layout, { x, y: down ? at.labelEdge + near : at.labelEdge - near - m.h }, undefined, meta)
       continue
     }
     surface.text(m.layout, underLabelOrigin(m, rot, anchors[i], top), { rotate: rot }, meta)
@@ -545,7 +567,7 @@ export function drawCategoryAxisV(
   // labels: at the left edge (`low`, or a line on it), the right edge (`high`), else next to the line
   const edge = axis.labelPos === 'low' ? plot.x : axis.labelPos === 'high' ? plot.x + plot.w : lineX
   const dir: 1 | -1 = axis.labelPos === 'low' ? -1 : axis.labelPos === 'high' ? 1 : out
-  const inner = edge + dir * categoryLabelGap(axis)
+  const inner = edge + dir * sideCategoryGap(axis)
   for (const i of axis.labelAt) {
     const m = layout.labels[i]
     if (!m) continue
