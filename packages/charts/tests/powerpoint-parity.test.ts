@@ -320,7 +320,7 @@ describe('legend keys (PowerPoint: sharp squares in the series paint; lines with
   })
 })
 
-describe('inEnd label longer than its bar (PowerPoint: from the base, out past the end)', () => {
+describe('inEnd / ctr / inBase bar labels (PowerPoint: the box 3 pt inside; too long → from the base, out past the end)', () => {
   const bars = (barDir: 'bar' | 'col', vals: number[]) =>
     ({
       categories: vals.map((_, i) => `c${i}`),
@@ -342,7 +342,10 @@ describe('inEnd label longer than its bar (PowerPoint: from the base, out past t
         ],
       },
     }) as ChartSpec
-  const GAP = 2
+  // PowerPoint 16.x: the label's box (text + 3 pt across / 1.5 pt along) sits
+  // 3 pt inside the end / base → the text 6 pt in along a bar, 4.5 pt along a column
+  const GAP = 6
+  const VGAP = 4.5
   /** The layout dump rounds rects to whole points. */
   const near = (a: number, b: number) => expect(Math.abs(a - b)).toBeLessThanOrEqual(1)
 
@@ -365,9 +368,30 @@ describe('inEnd label longer than its bar (PowerPoint: from the base, out past t
     const r = run(bars('col', [0.82, 0.01]), 288, 150)
     const [, by, , bh] = r.layout!.bars!.find((b) => b.category === 1)!.rect
     const [, ly, , lh] = r.layout!.labels!.find((l) => l.category === 1)!.rect
-    expect(lh + 2 * GAP).toBeGreaterThan(bh)
-    near(ly + lh, by + bh - GAP) // its bottom just inside the base
+    expect(lh + 2 * VGAP).toBeGreaterThan(bh)
+    near(ly + lh, by + bh - VGAP) // its bottom just inside the base
     expect(ly).toBeLessThan(by) // its top past the column's end
+    // a tall column: the text 4.5 pt below its end
+    const [, b0y] = r.layout!.bars!.find((b) => b.category === 0)!.rect
+    const [, l0y] = r.layout!.labels!.find((l) => l.category === 0)!.rect
+    near(l0y, b0y + VGAP)
+  })
+
+  test('clustered ctr / inBase: a ctr label that does not fit starts at the base too (PowerPoint)', () => {
+    const at = (position: string, vals: number[]) => {
+      const spec = bars('col', vals)
+      ;(spec.plotArea.plots[0] as { dLbls: { position: string } }).dLbls.position = position
+      const r = run(spec, 288, 150)
+      return (c: number) => ({ bar: r.layout!.bars!.find((b) => b.category === c)!.rect, lbl: r.layout!.labels!.find((l) => l.category === c)!.rect })
+    }
+    const ctr = at('ctr', [0.82, 0.01])
+    const { bar, lbl } = ctr(1)
+    near(lbl[1] + lbl[3], bar[1] + bar[3] - VGAP)
+    // the tall column keeps it centred
+    const tall = ctr(0)
+    near(tall.lbl[1] + tall.lbl[3] / 2, tall.bar[1] + tall.bar[3] / 2)
+    const base = at('inBase', [0.82, 0.01])(0)
+    near(base.lbl[1] + base.lbl[3], base.bar[1] + base.bar[3] - VGAP)
   })
 })
 

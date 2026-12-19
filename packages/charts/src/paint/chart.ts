@@ -1445,6 +1445,7 @@ function drawSeriesBarLabels(
         font: labelFont(dl!, inp.theme),
         measure: inp.measure,
         bounds: labelBounds,
+        clustered: inp.grouping === 'clustered',
         label: (r) =>
           pointLabel(dl, r.category, { range: s.labelRange?.[r.category] ?? undefined, series: s.name, category: String(s.categories[r.category] ?? ''), value: r.value }, inp.axisFormat, inp.theme, s.color, pos, labelWrap),
       }),
