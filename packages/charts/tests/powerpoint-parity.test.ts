@@ -3,7 +3,7 @@
  * (pptx → PDF), one `describe` per divergence that was fixed.
  */
 import { describe, test, expect } from 'vitest'
-import { renderChartSVG, fontLineHeight, registerFontLineHeight, type ChartSpec } from '../src/index.js'
+import { renderChartSVG, fontLineHeight, registerFontMetrics, labelUnit, titleLine, type ChartSpec } from '../src/index.js'
 import { resolveChart } from '../src/resolve.js'
 
 const layer = (svg: string, name: string): string => {
@@ -173,38 +173,66 @@ describe('automatic markers follow c:idx across the chart (PowerPoint)', () => {
   })
 })
 
-describe('label / title / legend bands follow the font line height (Office: win ascent + descent)', () => {
-  // mockMeasure ignores the family, so only the line-height rule differs
-  const spec = (): ChartSpec =>
-    ({
-      ...cartesian({ type: 'bar', barDir: 'col', grouping: 'clustered', series: [{ tx: 'S', val: [1, 2, 3] }] }),
-      title: { text: 'Title' },
+describe('label / title / legend bands follow the font metrics (PowerPoint object model, 5 fonts)', () => {
+  // a 480 × 300 clustered column chart, title at 1.5 × the text size, legend at
+  // the bottom — PowerPoint's PlotArea.Inside*, Legend.Top / Height,
+  // ChartTitle.Height (chart-local + the 4 pt chart-area inset). mockMeasure
+  // gives no real widths, but these are all heights.
+  const measured: [string, number, { plotT: number; plotB: number; legT: number; legH: number; titH: number }][] = [
+    ['Unifont', 12, { plotT: 43.4, plotB: 250.62, legT: 276.12, legH: 17.88, titH: 26.4 }],
+    ['Calibri', 12, { plotT: 43.3, plotB: 244.73, legT: 273.5, legH: 20.5, titH: 24.98 }],
+    ['Aptos', 18, { plotT: 57.94, plotB: 226.51, legT: 266.25, legH: 27.75, titH: 35.96 }],
+    ['Arial', 18, { plotT: 55.09, plotB: 230.64, legT: 268.1, legH: 25.9, titH: 34.04 }],
+    ['Times New Roman', 12, { plotT: 40.58, plotB: 247.92, legT: 274.84, legH: 19.16, titH: 22.94 }],
+  ]
+  test.each(measured)('%s %d pt', (font, size, ppt) => {
+    const spec = {
+      title: { text: 'Title text', txPr: { fontFamily: font, fontSize: size * 1.5 } },
+      categories: ['Alpha', 'Beta', 'Gamma'],
       legend: { position: 'b' },
-    }) as ChartSpec
-  const lay = (fontFamily: string) =>
-    renderChartSVG(spec(), { width: 480, height: 320, theme: { fontFamily, fontSize: 12 }, debug: true }).layout!
+      plotArea: {
+        plots: [{ type: 'bar', barDir: 'col', grouping: 'clustered', axIds: [0, 1], series: [{ tx: 'North', val: [42, 31, 27] }, { tx: 'South', val: [18, 25, 36] }] }],
+        axes: [
+          { id: 0, kind: 'cat', axPos: 'b', crossAx: 1 },
+          { id: 1, kind: 'val', axPos: 'l', crossAx: 0, majorGridlines: {} },
+        ],
+      },
+    } as unknown as ChartSpec
+    const l = renderChartSVG(spec, { width: 480, height: 300, theme: { fontFamily: font, fontSize: size }, debug: true }).layout!
+    const near = (what: string, a: number, b: number) => expect(Math.abs(a - b), `${what}: ours ${a.toFixed(2)} vs ${b}`).toBeLessThanOrEqual(0.1)
+    near('plot top', l.plotArea!.y, ppt.plotT)
+    near('plot bottom', l.plotArea!.y + l.plotArea!.h, ppt.plotB)
+    near('legend top', l.legend!.y, ppt.legT)
+    near('legend height', l.legend!.h, ppt.legH)
+    near('title height', l.title!.h, ppt.titH)
+  })
 
-  test('line heights: Unifont 1 em (the measured layout), Calibri 1.2207, Arial 1.1499; unknown → 1', () => {
+  test('metrics: legend line a + d, label unit 5/6·a + d/2, title line a + d + gap (Unifont 1.3)', () => {
     expect(fontLineHeight('Unifont')).toBe(1)
     expect(fontLineHeight('Calibri')).toBeCloseTo(1.2207, 4)
-    expect(fontLineHeight('"Arial", sans-serif')).toBeCloseTo(1.1499, 4)
+    expect(fontLineHeight('"Arial", sans-serif')).toBeCloseTo(1.1172, 4)
+    expect(labelUnit('Unifont')).toBeCloseTo(19 / 24, 6)
+    expect(titleLine('Unifont')).toBe(1.3)
+    expect(titleLine('Arial')).toBeCloseTo(1.1499, 4)
+    // unknown → Unifont's numbers
     expect(fontLineHeight('No Such Font')).toBe(1)
+    registerFontMetrics('Synthetic Sans', { ascent: 1, descent: 0.3, lineGap: 0 })
+    expect(fontLineHeight('synthetic sans')).toBeCloseTo(1.3, 6)
   })
 
-  test('Calibri vs Unifont: the plot starts lower (title band) and ends higher (axis labels + legend row)', () => {
-    const u = lay('Unifont')
-    const c = lay('Calibri')
-    const extra = (fs: number) => (fontLineHeight('Calibri') - 1) * fs
-    // the chart title is 18 pt by default, in the theme family
-    expect(c.plotArea!.y - u.plotArea!.y).toBeCloseTo(extra(18), 1)
-    // bottom: the category labels' band (12 pt) and the legend row (12 pt) each grow
-    const bottom = (l: typeof u) => l.plotArea!.y + l.plotArea!.h
-    expect(bottom(u) - bottom(c)).toBeCloseTo(extra(12) * 2, 1)
-  })
-
-  test('registerFontLineHeight teaches a family', () => {
-    registerFontLineHeight('Synthetic Sans', 1.3)
-    expect(fontLineHeight('synthetic sans')).toBe(1.3)
+  test('value-axis labels: u·fs from the axis, tick marks or not', () => {
+    const at = (majorTickMark: 'out' | 'none', fontFamily: string) => {
+      const spec = cartesian({ type: 'bar', barDir: 'col', grouping: 'clustered', series: [{ tx: 'S', val: [1, 2, 3] }] })
+      ;(spec.plotArea.axes![1] as { majorTickMark?: string }).majorTickMark = majorTickMark
+      const r = renderChartSVG(spec, { width: 400, height: 300, theme: { fontFamily, fontSize: 12 }, debug: true })
+      const xs = [...layer(r.svg, 'value-axis').matchAll(/<g transform="translate\(([\d.]+) /g)].map((m) => Number(m[1]))
+      return { plotX: r.layout!.plotArea!.x, firstLabelX: xs[0] }
+    }
+    const out = at('out', 'Unifont')
+    const none = at('none', 'Unifont')
+    expect(none.firstLabelX).toBeCloseTo(out.firstLabelX, 6)
+    // mockMeasure: "0" at 12 pt = 6 wide → its right edge 9.5 pt (19/24 × 12) left of the plot
+    expect(out.plotX - (out.firstLabelX + 6)).toBeCloseTo(9.5, 3)
   })
 })
 

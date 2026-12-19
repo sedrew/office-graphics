@@ -16,7 +16,7 @@ import type { Surface, TextRunLike } from '../../surface/types.js'
 import { DEFAULTS } from '../../spec.js'
 import type { ResolvedCategoryAxis, ResolvedValueAxis } from '../../resolve-axes.js'
 import { rotatedExtent, rotatedOrigin } from './rotated.js'
-import { extraLine } from '../../font-metrics.js'
+import { labelUnit, titleLine } from '../../font-metrics.js'
 
 const TICK = 4
 /** Minor tick length (measured 0.64 × the major tick). */
@@ -26,23 +26,23 @@ const LABEL_GAP = 3
 // 1.8 × fs deep, each outer level adds 1.6 × fs
 const LEVEL_ROW0 = 1.8
 const LEVEL_PITCH = 1.6
-// Gutter metrics measured on PowerPoint 16.93 (`tests/layout`, 12 pt labels):
-// Gutter metrics measured on PowerPoint 16.93 over label sizes 8–24 pt
-// (`tests/layout/gen-probe.py`):
-//   gutter = label extent + (19/24·fs − 4.5), where a horizontal label's extent
-//   is 19/24·fs and a vertical-axis label's is its measured width;
-//   a titled axis adds 6 pt and then a title band of 1.3·titleSize + 3 pt.
-const LABEL_LINE = 19 / 24
-const labelPad = (fs: number) => LABEL_LINE * fs - 4.5
+// Gutter metrics measured on PowerPoint 16.x (`tests/layout`, label sizes 8–24
+// pt, Unifont; then Calibri / Aptos / Arial / Times New Roman):
+//   gutter = label extent + (u·fs − 4.5), where u = 5/6·ascent + 1/2·descent
+//   of the label font (`font-metrics.ts`; Unifont 19/24), a horizontal label's
+//   extent is u·fs and a vertical-axis label's is its measured width;
+//   a titled axis adds 6 pt and then a title band (one title line + 3 pt).
+const labelLine = (fs: number, family?: string) => labelUnit(family) * fs
+const labelPad = (fs: number, family?: string) => labelUnit(family) * fs - 4.5
 const TITLED_PAD = 6
 
 /**
  * Thickness of a title band (chart title, axis title) for a font size, pt:
- * 1.3·fs + 3 measured with Unifont (1 em lines); a taller font adds its extra
- * line height (`font-metrics.ts`).
+ * one title line (`titleLine`: ascent + descent + line gap; Unifont 1.3 em)
+ * + 3 pt.
  */
 export function titleBand(fontSize: number, fontFamily?: string): number {
-  return 1.3 * fontSize + 3 + extraLine(fontSize, fontFamily)
+  return titleLine(fontFamily) * fontSize + 3
 }
 const runSize = (runs: readonly TextRunLike[], fallback: number) => runs[0]?.fontSize ?? fallback
 const runBand = (runs: readonly TextRunLike[], fallback: number) => titleBand(runSize(runs, fallback), runs[0]?.fontFamily)
@@ -107,7 +107,7 @@ export function layoutValueAxis(
       : axis.ticks.map((t) => measure([{ text: axis.format(t), ...font, color: axis.labelColor?.(t) ?? font.color }]))
   const maxW = sideLabelsWidth(labels, axis.labelRotation)
   const fs = font.fontSize ?? DEFAULTS.axisFontSize
-  const labelGutter = labels.length ? Math.max(0, maxW + labelPad(fs)) : 0
+  const labelGutter = labels.length ? Math.max(0, maxW + labelPad(fs, font.fontFamily)) : 0
   let gutter = labelGutter
   // the unit caption ("Thousands") takes a band like an axis title (+30.6 pt measured at 12 pt)
   let unitM: MeasuredText | null = null
@@ -179,9 +179,11 @@ export function drawValueAxis(
     }
   }
 
-  const tickOut = hasOut(axis.majorTickMark)
-  // labels clear the out-ticks on their side
-  const labelInner = at.labelEdge + at.labelDir * ((tickOut ? TICK : 0) + LABEL_GAP)
+  // the labels' near edge sits u·fs from the axis (u = 5/6·ascent + 1/2·descent
+  // of the label font — 19/24 for Unifont), tick marks or not (PowerPoint 16.x:
+  // 9.5 pt at 12 pt Unifont, 11.13 pt at 12 pt Calibri; `none` / `out` alike)
+  const lf = axis.tickLabel
+  const labelInner = at.labelEdge + at.labelDir * labelUnit(lf.fontFamily) * (lf.fontSize ?? DEFAULTS.axisFontSize)
 
   for (let i = 0; i < axis.ticks.length; i++) {
     const y = crisp(scale(axis.ticks[i]), 1)
@@ -240,8 +242,8 @@ export function layoutValueAxisH(
   const fs = font.fontSize ?? DEFAULTS.axisFontSize
   const rot = axis.labelRotation
   // a rotated label is as tall as its rotated box
-  const extent = rot ? Math.max(0, ...labels.map((m) => rotatedExtent(m.w, m.h, rot).h)) : LABEL_LINE * fs + extraLine(fs, font.fontFamily)
-  let gutter = labels.length ? Math.max(0, extent + labelPad(fs)) : 0
+  const extent = rot ? Math.max(0, ...labels.map((m) => rotatedExtent(m.w, m.h, rot).h)) : labelLine(fs, font.fontFamily)
+  let gutter = labels.length ? Math.max(0, extent + labelPad(fs, font.fontFamily)) : 0
   let titleM: MeasuredText | null = null
   let band = 0
   if (axis.title) {
@@ -339,11 +341,11 @@ export function layoutCategoryAxis(
   const lineH = wrap ? measure([{ text: 'X', ...font }]).h : 0
   const extent = rot
     ? Math.max(0, ...labels.map((m) => rotatedExtent(m.w, m.h, rot).h))
-    : LABEL_LINE * fs + extraLine(fs, font.fontFamily) + (wrap ? Math.max(0, ...labels.map((m) => m.h - lineH)) : 0)
+    : labelLine(fs, font.fontFamily) + (wrap ? Math.max(0, ...labels.map((m) => m.h - lineH)) : 0)
   const levels = axis.labelPos === 'none' ? [] : axis.levels
   const levelLabels = levels.map((lvl) => lvl.map((g) => measure([{ text: g.label, ...font }])))
   const labelGutter = labels.length
-    ? Math.max(0, extent + labelPad(fs) + LABEL_GAP * (axis.labelOffset - 1) + levels.length * LEVEL_PITCH * fs)
+    ? Math.max(0, extent + labelPad(fs, font.fontFamily) + LABEL_GAP * (axis.labelOffset - 1) + levels.length * LEVEL_PITCH * fs)
     : 0
   let gutter = labelGutter
   let titleM: MeasuredText | null = null
@@ -498,7 +500,7 @@ export function layoutCategoryAxisV(
       : axis.categories.map((c) => measure([{ text: axis.format(c), ...font }]))
   const maxW = sideLabelsWidth(labels, axis.labelRotation)
   const fs = font.fontSize ?? DEFAULTS.axisFontSize
-  const labelGutter = labels.length ? Math.max(0, maxW + labelPad(fs)) : 0
+  const labelGutter = labels.length ? Math.max(0, maxW + labelPad(fs, font.fontFamily)) : 0
   let gutter = labelGutter
   let titleM: MeasuredText | null = null
   let band = 0

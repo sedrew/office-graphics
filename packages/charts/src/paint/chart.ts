@@ -55,7 +55,7 @@ import { autoMarker } from '../markers.js'
 import type { Pt } from 'core/geometry/types.js'
 import type { ChartTheme } from '../theme.js'
 import { resolveColor, hex, seriesColor } from '../theme.js'
-import { extraLine } from '../font-metrics.js'
+import { fontLineHeight, titleLine } from '../font-metrics.js'
 import type { ResolvedSeries, ResolvedPlot } from '../resolve.js'
 import type { ResolvedValueAxis, ResolvedCategoryAxis } from '../resolve-axes.js'
 import type { LayoutDump } from '../debug.js'
@@ -137,10 +137,10 @@ export function paintChart(model: ChartModel, surface: Surface, ctxIn: PaintCtx)
       const natural = ctx.measure(model.title.runs, { maxWidth: contentW, wrap: true })
       titleMeasured = ctx.measure(model.title.runs, { maxWidth: natural.w + 0.01, align: model.title.paraAlign ?? 'c', wrap: true })
     }
-    // a band of 1.3·fontSize + 3 (each extra line adds 1.3·fontSize), measured
-    // with Unifont — a font with taller lines adds the difference to each
+    // a band of one title line + 3 pt, each extra line adding a line (`titleLine`:
+    // ascent + descent + line gap of the font; Unifont 1.3·fontSize)
     const fs = model.title.runs[0]?.fontSize ?? DEFAULTS.titleFontSize
-    const band = titleBand(fs, model.title!.runs[0]?.fontFamily) + (titleMeasured.lines - 1) * (1.3 * fs + extraLine(fs, model.title!.runs[0]?.fontFamily))
+    const band = titleBand(fs, model.title!.runs[0]?.fontFamily) + (titleMeasured.lines - 1) * titleLine(model.title!.runs[0]?.fontFamily) * fs
     if (model.title.layout) {
       const tl = model.title.layout
       // factor: offsets from the automatic spot (centred, at the top)
@@ -270,7 +270,8 @@ export function paintChart(model: ChartModel, surface: Surface, ctxIn: PaintCtx)
           right: Math.max(overhang, sideGutter(va, vSide, 'r', 'l') + (v2?.gutter ?? 0)),
           // the top label of a vertical value axis sticks up half its height;
           // PowerPoint absorbs 6 pt of that and reserves the rest
-          top: Math.max(vAxisFs != null ? Math.max(0, vAxisFs / 2 - 6) : 0, sideGutter(caL, cSide, 't', 'b')),
+          // (half its LINE: ascent + descent of the label font × size — Unifont 1 em)
+          top: Math.max(vAxisFs != null ? Math.max(0, (fontLineHeight(vAxis?.tickLabel?.fontFamily ?? model.theme.fontFamily) * vAxisFs) / 2 - 6) : 0, sideGutter(caL, cSide, 't', 'b')),
           // a data table sits 5 pt above the legend, not GAP (294.5 → 299.7 measured)
           bottom: (table ? tHeight + 5 - GAP : sideGutter(caL, cSide, 'b', 'b')) + (sx?.gutter ?? 0) + (vah?.gutter ?? 0),
         },
@@ -570,7 +571,7 @@ export function paintChart(model: ChartModel, surface: Surface, ctxIn: PaintCtx)
         // `c:title/c:spPr`: the text plus 3.6 pt a side, the title band tall
         // (PowerPoint 16.93: "Sales" at 14.4 / 19.2 pt → 43.1 × 21.72 / 55.5 × 27.96)
         if (tbox) {
-          const band = titleBand(fs, model.title!.runs[0]?.fontFamily) + (titleMeasured.lines - 1) * (1.3 * fs + extraLine(fs, model.title!.runs[0]?.fontFamily))
+          const band = titleBand(fs, model.title!.runs[0]?.fontFamily) + (titleMeasured.lines - 1) * titleLine(model.title!.runs[0]?.fontFamily) * fs
           const y = titleBox ? titleBox.y : at.y - (band - titleMeasured.h) / 2
           // an aligned block is as wide as the strip: box the text itself
           const tw = Math.min(titleMeasured.w, ctx.measure(model.title!.runs, { maxWidth: titleMeasured.w, wrap: true }).w)
