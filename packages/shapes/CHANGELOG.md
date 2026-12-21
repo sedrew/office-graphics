@@ -1,6 +1,8 @@
 # Changelog — @office-graphics/shapes
 
-## Unreleased
+## 0.2.0 — 2026-12-21
+
+New: animation-ready SVG (minor bump for 0.x).
 
 - `renderShapeSVG(…, { animatable: true, name })`: the drawing in
   `<g data-og-role="shape">` › `<g data-og-role="body">` with bbox (with /

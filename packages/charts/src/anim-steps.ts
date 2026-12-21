@@ -13,6 +13,7 @@
  */
 import type { ChartSpec } from './spec.js'
 import { resolveChart } from './resolve.js'
+import { anyLabels } from './paint/parts/label-content.js'
 
 export type BuildMode = 'whole' | 'series' | 'category'
 
@@ -47,7 +48,7 @@ export interface BuildStep {
 const ROLE = (r: string) => `[data-og-role="${r}"]`
 
 /** Series and category counts of a spec, as the renderer draws them (no layout). */
-export function chartShape(spec: ChartSpec): { series: number; categories: number; split: boolean } {
+export function chartShape(spec: ChartSpec): { series: number; categories: number; split: boolean; undrawn: Set<number> } {
   const model = resolveChart(spec)
   const series = model.plots.length ? model.plots.flatMap((p) => p.series) : model.series
   const categories = series.reduce(
@@ -55,12 +56,35 @@ export function chartShape(spec: ChartSpec): { series: number; categories: numbe
     0,
   )
   // a surface chart is one mesh: no series / category split
-  return { series: series.length, categories, split: !model.surface }
+  return { series: series.length, categories, split: !model.surface, undrawn: undrawnSeries(model) }
+}
+
+/**
+ * Series that draw nothing of their own: a stock chart's series (`ln: none`,
+ * no marker, no labels / trendlines / error bars) — only the plot's high-low
+ * lines and up/down bars show. Indices across all plots, as `data-series`.
+ */
+function undrawnSeries(model: ReturnType<typeof resolveChart>): Set<number> {
+  const out = new Set<number>()
+  if (!model.stock) return out
+  let base = 0
+  model.plots.forEach((rp, pi) => {
+    // the stock series are the line plot that carries them (the first one)
+    if (pi === 0 && rp.kind === 'line')
+      rp.series.forEach((s, si) => {
+        const marker = (rp.line?.marker || s.marker) && s.marker?.symbol !== 'none'
+        const labelled = anyLabels(s.dLbls ?? rp.line?.dLbls ?? null)
+        const extras = s.trendline?.length || s.errBars?.length
+        if (s.line === null && !marker && !labelled && !extras) out.add(base + si)
+      })
+    base += rp.series.length
+  })
+  return out
 }
 
 export function buildSteps(spec: ChartSpec, mode: BuildMode, opts: BuildStepsOpts = {}): BuildStep[] {
   if (mode === 'whole') return [{ kind: 'all', show: [ROLE('chart')] }]
-  const { series, categories, split } = chartShape(spec)
+  const { series, categories, split, undrawn } = chartShape(spec)
   const steps: BuildStep[] = []
   if (opts.background !== false) steps.push({ kind: 'background', show: [ROLE('background')] })
   if (!split) {
@@ -68,8 +92,11 @@ export function buildSteps(spec: ChartSpec, mode: BuildMode, opts: BuildStepsOpt
     return steps
   }
   if (mode === 'series') {
+    // a series that draws nothing (a stock chart's) gets no step of its own —
+    // except the last one, which carries the high-low lines / up-down bars
     for (let s = 0; s < series; s++)
-      steps.push({ kind: 'series', series: s, show: [`${ROLE('series')}[data-series="${s}"]`] })
+      if (!undrawn.has(s) || s === series - 1)
+        steps.push({ kind: 'series', series: s, show: [`${ROLE('series')}[data-series="${s}"]`] })
     // per-category lines across series (high-low, up-down bars) come with the last series
     const last = steps[steps.length - 1]
     if (last?.kind === 'series') last.show.push(ROLE('group-line'))

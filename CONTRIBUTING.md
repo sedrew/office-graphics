@@ -20,7 +20,7 @@ and nothing needs to be built for tests, the docs site or scripts. The
 `scripts/pack-manifest.mjs swap`, which
 
 - hoists `publishConfig.{exports,main,module,types}` to the top level,
-- rewrites `workspace:^` to the real version (e.g. `^0.1.2`),
+- rewrites `workspace:^` to the real version (e.g. `^0.2.0`),
 - keeps the source manifest in `.package.json.pack-backup`;
 
 `postpack` puts the source manifest back, so the tarball only ever
@@ -65,7 +65,7 @@ packages; it reads `src/` and needs no build of office-graphics:
   office-graphics.
 - tsc type-checks the packages' `.ts` source (it is not a `.d.ts`), so the
   consumer's compiler options must accept it (`strict` is fine).
-- Switching to npm later: replace the `file:` ranges with `^0.1.2` and drop
+- Switching to npm later: replace the `file:` ranges with `^0.2.0` and drop
   the `overrides`.
 
 ## Tests
@@ -118,6 +118,11 @@ shapes, skipping a version that is already on the registry.
    locally — `npm publish <tgz>`, without `--provenance`, which needs CI).
    A token used from CI must be a granular token with *Bypass two-factor
    authentication* enabled, or npm answers `EOTP`.
+   The packages exist on the registry (0.1.1 was published by hand), so the
+   bootstrap is done; what a release run needs now is the trusted publisher
+   on each of the three packages. Without it npm has no credentials in CI
+   and fails with `ENEEDAUTH` (the v0.1.2 run); the *Publish* step then
+   prints the oidc lines of npm's debug log.
 3. Optionally protect the GitHub environment `npm` (required reviewers).
 
 ### Each release
