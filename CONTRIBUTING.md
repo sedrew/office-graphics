@@ -118,6 +118,11 @@ shapes, skipping a version that is already on the registry.
    locally — `npm publish <tgz>`, without `--provenance`, which needs CI).
    A token used from CI must be a granular token with *Bypass two-factor
    authentication* enabled, or npm answers `EOTP`.
+   The packages exist on the registry (0.1.1 was published by hand), so the
+   bootstrap is done; what a release run needs now is the trusted publisher
+   on each of the three packages. Without it npm has no credentials in CI
+   and fails with `ENEEDAUTH` (the v0.1.2 run); the *Publish* step then
+   prints the oidc lines of npm's debug log.
 3. Optionally protect the GitHub environment `npm` (required reviewers).
 
 ### Each release
