@@ -1,6 +1,11 @@
 # Changelog — @office-graphics/core
 
-## 0.2.0 — 2026-12-21
+## 0.2.1 — 2026-12-21
+
+No package changes; 0.2.0 was tagged but not published (a charts test
+failed on CI). Use 0.2.1.
+
+## 0.2.0 — 2026-12-21 — tagged, not published
 
 No changes; versioned together with charts and shapes.
 
