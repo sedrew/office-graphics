@@ -289,6 +289,18 @@ describe('buildSteps', () => {
     expect(buildSteps(SPECS['doughnut 2 rings + labels'], 'series').length).toBe(3)
     expect(buildSteps(SPECS.surface, 'category').map((x) => x.kind)).toEqual(['background', 'all'])
   })
+  test('stock: series that draw nothing get no step; the last carries the group lines', () => {
+    const s = buildSteps(SPECS.stock, 'series')
+    expect(s.map((x) => x.kind)).toEqual(['background', 'series'])
+    expect(s[1].series).toBe(3)
+    expect(s[1].show).toContain('[data-og-role="group-line"]')
+    // a stock series with markers draws: it keeps its own step
+    const plot = SPECS.stock.plotArea.plots[0] as any
+    const marked = { ...SPECS.stock, plotArea: { ...SPECS.stock.plotArea, plots: [{ ...plot, series: plot.series.map((x: any, i: number) => (i === 3 ? { ...x, marker: { symbol: 'dash', size: 7 } } : x)) }] } }
+    expect(buildSteps(marked as any, 'series').map((x) => x.series)).toEqual([undefined, 3])
+    const marked0 = { ...SPECS.stock, plotArea: { ...SPECS.stock.plotArea, plots: [{ ...plot, series: plot.series.map((x: any, i: number) => (i === 0 ? { ...x, marker: { symbol: 'dash', size: 7 } } : x)) }] } }
+    expect(buildSteps(marked0 as any, 'series').map((x) => x.series)).toEqual([undefined, 0, 3])
+  })
   test('every step reveals something of the render', () => {
     for (const [name, sp] of Object.entries(SPECS)) {
       const { svg } = render(sp, true)
@@ -303,9 +315,7 @@ describe('buildSteps', () => {
           const hit = st.show.some(matches)
           // marks with no per-point groups (3-D areas) reveal through `drawTo` alone
           const drawOnly = st.drawTo != null && !/data-og-role="point"/.test(svg) && /data-og-role="series-(area|line)"/.test(svg)
-          // a stock chart's series draw nothing of their own (no line, no marker): only its group lines show
-          const undrawn = name === 'stock' && st.kind === 'series'
-          if (!hit && !drawOnly && !undrawn) throw new Error(`${name} ${mode}: no group for ${sel}`)
+          if (!hit && !drawOnly) throw new Error(`${name} ${mode}: no group for ${sel}`)
         }
     }
   })
