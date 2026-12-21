@@ -11,7 +11,7 @@ import { resolve, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { renderChartSVG, buildSteps, type ChartSpec, type AnimGroup } from '../../src/index.js'
 import { createVyazMeasure, type MeasureText } from '../../src/measure/text.js'
-import { registerTestFonts } from '../fonts.js'
+import { registerTestFonts, fontAvailable } from '../fonts.js'
 import { unwrapOg } from './unwrap.js'
 
 const CASES = resolve(dirname(fileURLToPath(import.meta.url)), '../cases')
@@ -39,8 +39,10 @@ describe('golden corpus', () => {
   test('there are goldens to check', () => expect(cases.length).toBeGreaterThan(20))
   for (const dir of cases) {
     const name = dir.slice(CASES.length + 1)
-    test(name, () => {
-      const inp = JSON.parse(readFileSync(join(dir, 'input.json'), 'utf8'))
+    const inp = JSON.parse(readFileSync(join(dir, 'input.json'), 'utf8'))
+    // a case whose font is only installed locally (Roboto, macOS Arial) has a
+    // golden measured with it; skip it where the file is missing, as cases.test.ts does
+    test.skipIf(!fontAvailable(inp.theme?.fontFamily))(name, () => {
       const opts = { width: inp.width, height: inp.height, theme: inp.theme, measure }
       const plain = renderChartSVG(inp.spec, opts).svg
       // without the option: byte-for-byte the golden

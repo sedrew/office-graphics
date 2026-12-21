@@ -25,7 +25,7 @@
     },
     "packages/charts": {
       "name": "@office-graphics/charts",
-      "version": "0.1.0",
+      "version": "0.2.1",
       "dependencies": {
         "@office-graphics/core": "workspace:*",
       },
@@ -47,7 +47,7 @@
     },
     "packages/core": {
       "name": "@office-graphics/core",
-      "version": "0.1.0",
+      "version": "0.2.1",
     },
     "packages/parity-analyze": {
       "name": "@office-graphics/parity-analyze",
@@ -68,7 +68,7 @@
     },
     "packages/shapes": {
       "name": "@office-graphics/shapes",
-      "version": "0.1.0",
+      "version": "0.2.1",
       "dependencies": {
         "@office-graphics/core": "workspace:*",
       },
