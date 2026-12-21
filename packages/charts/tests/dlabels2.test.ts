@@ -193,3 +193,31 @@ describe('area / radar / pie labels', () => {
     expect((s.match(/fill="#FFF2CC"/g) ?? []).length).toBe(2)
   })
 })
+
+describe('zero values', () => {
+  // Office labels a zero bar (the label sits on the baseline); a format with an
+  // empty zero section (`0;-0;;`) is how a file hides it. The value axis is
+  // deleted so its own "0" tick label does not count.
+  const noVal = (dl: DataLabels, val: number[]) => {
+    const s = bar(dl, {}, val) as any
+    s.plotArea.axes[1] = { ...s.plotArea.axes[1], delete: true }
+    return svg(s)
+  }
+  test('a zero bar gets its label at the baseline', () => {
+    const s = noVal({ showVal: true }, [42, 0, 27, 18])
+    const zero = textAt(s, '0')
+    expect(zero).not.toBeNull()
+    // just above the baseline: below every other bar's label, centred on its bar
+    expect(zero!.y).toBeGreaterThan(textAt(s, '18')!.y)
+    expect(zero!.x).toBeGreaterThan(textAt(s, '42')!.x)
+    expect(zero!.x).toBeLessThan(textAt(s, '27')!.x)
+  })
+  test('a percent format labels it 0%', () => {
+    expect(textAt(noVal({ showVal: true, numFmt: { formatCode: '0%' } }, [0.42, 0, 0.27, 0.18]), '0%')).not.toBeNull()
+  })
+  test('an empty zero section hides it', () => {
+    const s = noVal({ showVal: true, numFmt: { formatCode: '0;-0;;' } }, [42, 0, 27, 18])
+    expect(textAt(s, '42')).not.toBeNull()
+    expect(textAt(s, '0')).toBeNull()
+  })
+})

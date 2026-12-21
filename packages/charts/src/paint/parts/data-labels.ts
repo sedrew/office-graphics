@@ -105,7 +105,7 @@ export function drawBarLabels(surface: Surface, inp: BarLabelsInput): BarLabelBo
   const boxes: BarLabelBox[] = []
 
   for (const r of inp.rects) {
-    if (!Number.isFinite(r.value) || r.value === 0) continue
+    if (!Number.isFinite(r.value)) continue
     const spec: LabelSpec<LabelPos> | null = inp.label
       ? inp.label(r)
       : { runs: [{ text: inp.format(r.value), ...inp.font }], position: inp.position, rotation: inp.rotation }
