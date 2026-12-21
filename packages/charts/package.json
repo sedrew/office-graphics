@@ -1,6 +1,6 @@
 {
   "name": "@office-graphics/charts",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "DrawingML-style charts (ChartSpec, a mirror of the OOXML chart part) rendered to self-contained SVG, or laid out as plain data — with visual parity to PowerPoint.",
   "keywords": [
     "drawingml",

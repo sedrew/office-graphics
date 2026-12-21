@@ -1,6 +1,6 @@
 {
   "name": "@office-graphics/shapes",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "MS Office auto-shapes (all 187 presets, fills, lines, effects) rendered to SVG / CSS, and exported back to DrawingML.",
   "keywords": [
     "drawingml",

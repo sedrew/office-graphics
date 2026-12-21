@@ -1,6 +1,8 @@
 # Changelog — @office-graphics/charts
 
-## Unreleased
+## 0.2.0 — 2026-12-21
+
+New: animation-ready SVG (minor bump for 0.x).
 
 - `renderChartSVG(…, { animatable: true })`: animation-ready SVG — stable
   `data-og-role` groups (background parts, series containers, points, series
@@ -9,6 +11,12 @@
 - `buildSteps(spec, 'whole' | 'series' | 'category')`: PowerPoint's chart
   build order as selectors over those groups.
 - `Surface.scope` (optional): the grouping hook custom surfaces may implement.
+- Fix: a zero-value bar / column gets its data label ("0", "0%") at the
+  baseline, as in Office; a number format with an empty zero section
+  (`0;-0;;`) still hides it.
+- Fix: `buildSteps(…, 'series')` on a stock chart: series that draw nothing
+  (no line, no marker) get no empty step; the last series' step carries the
+  high-low lines and up/down bars.
 
 ## 0.1.2 — 2026-12-19
 

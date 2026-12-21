@@ -20,7 +20,7 @@ and nothing needs to be built for tests, the docs site or scripts. The
 `scripts/pack-manifest.mjs swap`, which
 
 - hoists `publishConfig.{exports,main,module,types}` to the top level,
-- rewrites `workspace:^` to the real version (e.g. `^0.1.2`),
+- rewrites `workspace:^` to the real version (e.g. `^0.2.0`),
 - keeps the source manifest in `.package.json.pack-backup`;
 
 `postpack` puts the source manifest back, so the tarball only ever
@@ -65,7 +65,7 @@ packages; it reads `src/` and needs no build of office-graphics:
   office-graphics.
 - tsc type-checks the packages' `.ts` source (it is not a `.d.ts`), so the
   consumer's compiler options must accept it (`strict` is fine).
-- Switching to npm later: replace the `file:` ranges with `^0.1.2` and drop
+- Switching to npm later: replace the `file:` ranges with `^0.2.0` and drop
   the `overrides`.
 
 ## Tests
